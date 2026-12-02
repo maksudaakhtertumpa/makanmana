@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, X, EyeOff, Eye, AlertTriangle } from "lucide-react";
 import { HalalBadge } from "@/components/badges";
 import { BackButton } from "@/components/back-button";
-import type { AdminPlace, AdminReport, AdminReview } from "./page";
+import type { AdminPlace, AdminReport, AdminReview, AdminStats } from "./page";
 
 const REASON_LABELS: Record<string, string> = {
 	halal_status: "Halal status is wrong",
@@ -19,10 +19,12 @@ export function AdminClient({
 	pendingPlaces,
 	pendingReports,
 	reviews,
+	stats,
 }: {
 	pendingPlaces: AdminPlace[];
 	pendingReports: AdminReport[];
 	reviews: AdminReview[];
+	stats: AdminStats;
 }) {
 	const [tab, setTab] = useState<"places" | "reports" | "reviews">("places");
 
@@ -47,6 +49,17 @@ export function AdminClient({
 				<Count n={pendingReports.length} label="Reports" />
 				<Count n={reviews.filter((r) => r.hidden).length} label="Hidden reviews" />
 			</div>
+
+			<section className="bg-surface rounded-card shadow-card p-4 flex flex-col gap-3">
+				<h2 className="text-[13px] font-semibold text-muted">Activity</h2>
+				<div className="grid grid-cols-3 md:grid-cols-5 gap-2">
+					<Stat n={stats.searches} label="Searches" />
+					<Stat n={stats.asks} label="AI questions" />
+					<Stat n={stats.place_views} label="Place views" />
+					<Stat n={stats.saves} label="Saves" />
+					<Stat n={stats.unique_users} label="Unique users" />
+				</div>
+			</section>
 
 			<div className="flex gap-2">
 				{(
@@ -198,6 +211,15 @@ function Count({ n, label }: { n: number; label: string }) {
 		<div className="bg-surface rounded-card shadow-soft p-4 flex flex-col items-center">
 			<span className="text-[22px] font-bold text-ink">{n}</span>
 			<span className="text-[11px] text-muted">{label}</span>
+		</div>
+	);
+}
+
+function Stat({ n, label }: { n: number; label: string }) {
+	return (
+		<div className="bg-bg rounded-chip p-2.5 flex flex-col items-center text-center">
+			<span className="text-[16px] font-bold text-ink">{n}</span>
+			<span className="text-[10px] text-muted-2 leading-tight">{label}</span>
 		</div>
 	);
 }

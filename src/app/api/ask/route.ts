@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDB, getSessionUser } from "@/lib/server";
+import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { listPlaces } from "@/lib/places";
 import { priceLabel } from "@/lib/geo";
 import { isOpenNow } from "@/lib/hours";
@@ -30,6 +30,8 @@ export async function POST(req: Request) {
 		return NextResponse.json({ reply: OFF_TOPIC_REPLY, places: [] });
 	}
 	const language = user?.language === "ms" ? "ms" : "en";
+
+	await logEvent({ type: "ask", userId: user?.id ?? null, query: question.slice(0, 300) });
 
 	// Off-topic guard before spending an AI call
 	if (!FOOD_WORDS.test(question)) {

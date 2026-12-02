@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, getDB } from "@/lib/server";
+import { getSessionUser, getDB, logEvent } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +17,15 @@ export async function POST(
 	}
 
 	const db = await getDB();
-	await db
+	const res = await db
 		.prepare(
 			`INSERT OR IGNORE INTO favourites (user_id, place_id, list_name) VALUES (?, ?, 'Saved')`
 		)
 		.bind(user.id, placeId)
 		.run();
+	if (res.meta.changes > 0) {
+		await logEvent({ type: "save", userId: user.id, placeId });
+	}
 	return NextResponse.json({ ok: true });
 }
 

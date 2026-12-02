@@ -54,14 +54,37 @@ export default async function AdminPage() {
 			.all()
 	).results ?? [];
 
+	const stats = await db
+		.prepare(
+			`SELECT
+				(SELECT COUNT(*) FROM events WHERE type = 'search') AS searches,
+				(SELECT COUNT(*) FROM events WHERE type = 'ask') AS asks,
+				(SELECT COUNT(*) FROM events WHERE type = 'place_view') AS place_views,
+				(SELECT COUNT(*) FROM events WHERE type = 'save') AS saves,
+				(SELECT COUNT(DISTINCT user_id) FROM events WHERE user_id IS NOT NULL) AS unique_users
+				`
+		)
+		.first<AdminStats>();
+
 	return (
 		<AdminClient
 			pendingPlaces={pendingPlaces as AdminPlace[]}
 			pendingReports={pendingReports as AdminReport[]}
 			reviews={reviews as AdminReview[]}
+			stats={
+				stats ?? { searches: 0, asks: 0, place_views: 0, saves: 0, unique_users: 0 }
+			}
 		/>
 	);
 }
+
+export type AdminStats = {
+	searches: number;
+	asks: number;
+	place_views: number;
+	saves: number;
+	unique_users: number;
+};
 
 export type AdminPlace = {
 	id: number;

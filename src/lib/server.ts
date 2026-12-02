@@ -40,4 +40,22 @@ export async function getAuthInstance(): Promise<Auth> {
 	return createAuth();
 }
 
+// Fire-and-forget event logging; never blocks or breaks the main action.
+export async function logEvent(event: {
+	type: "search" | "ask" | "place_view" | "save";
+	userId?: string | null;
+	query?: string | null;
+	placeId?: number | null;
+}): Promise<void> {
+	try {
+		const db = await getDB();
+		await db
+			.prepare(`INSERT INTO events (type, user_id, query, place_id) VALUES (?, ?, ?, ?)`)
+			.bind(event.type, event.userId ?? null, event.query ?? null, event.placeId ?? null)
+			.run();
+	} catch {
+		// event logging must never break a user action
+	}
+}
+
 export { headers };

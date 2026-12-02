@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Flag, Heart, Share2, ChevronLeft, Clock, MapPin, UtensilsCrossed, Navigation } from "lucide-react";
 import { getPlace } from "@/lib/places";
-import { getDB, getSessionUser } from "@/lib/server";
+import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { HalalBadge, Rating } from "@/components/badges";
 import { Plate } from "@/components/plate";
 import { badge } from "@/lib/halal";
@@ -25,6 +25,8 @@ export default async function PlacePage({
 
 	const db = await getDB();
 	const user = await getSessionUser();
+
+	await logEvent({ type: "place_view", userId: user?.id ?? null, placeId });
 
 	const reviews = (
 		await db

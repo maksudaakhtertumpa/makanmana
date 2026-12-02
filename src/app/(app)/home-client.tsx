@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Search, Sparkles, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import type { PlaceCard } from "@/lib/places";
@@ -30,6 +30,22 @@ export function HomeClient({
 	});
 
 	const [searchOpen, setSearchOpen] = useState(false);
+
+	// log searches (debounced) for the admin activity totals
+	const loggedRef = useRef("");
+	useEffect(() => {
+		const q = filters.q.trim();
+		if (q.length < 3 || q === loggedRef.current) return;
+		const t = setTimeout(() => {
+			loggedRef.current = q;
+			fetch("/api/events/search", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ query: q }),
+			}).catch(() => {});
+		}, 800);
+		return () => clearTimeout(t);
+	}, [filters.q]);
 
 	const filtered = useMemo(() => {
 		return places.filter((p) => {
