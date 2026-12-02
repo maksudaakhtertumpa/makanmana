@@ -1,0 +1,6 @@
+name,lat,lng,address,cuisine,price_level,opening_hours,halal_status,status_note,status_source,checked_at,cert_expiry,dishes
+Nasi Kandar Pelita Seri Kembangan,3.03240,101.71880,Jalan Besar Seri Kembangan,Indian,2,Open 24 hours,muslim_owned,Owner is Muslim,roommate,2026-12-02,,nasi kandar; ayam goreng; roti canai
+Restoran Fazal Nasi Kandar,3.03520,101.71250,Taman Muhibbah Seri Kembangan,Indian,2,Open till 12 AM,muslim_owned,Owner is Muslim,roommate,2026-12-02,,nasi kandar; mee goreng; teh tarik
+McDonald's Seri Kembangan,3.03030,101.71690,Jalan Besar Seri Kembangan,Fast food,2,Open 24 hours,jakim,Certificate on display,roommate,2026-12-02,2027-06-30,burger; fries; mcflurry
+KFC Seri Kembangan,3.03390,101.71950,Taman Seri Kembangan,Fast food,2,Open 10 AM to 10 PM,jakim,Certificate on display,roommate,2026-12-02,2027-08-31,chicken; coleslaw; whipped potato
+Papa Rich Equine,3.02600,101.70500,Jalan Equine 9D Taman Equine,Western,2,Open 10 AM to 10 PM,pork_free,No pork on menu,roommate,2026-12-02,,chicken chop; fish and chips; spaghetti
