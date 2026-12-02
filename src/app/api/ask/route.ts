@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDB, getSessionUser } from "@/lib/server";
 import { listPlaces } from "@/lib/places";
-import { distanceKm, priceLabel, AREA_CENTRE } from "@/lib/geo";
+import { priceLabel } from "@/lib/geo";
 import { isOpenNow } from "@/lib/hours";
 
 export const runtime = "nodejs";
@@ -96,21 +96,26 @@ function toCards(places: Awaited<ReturnType<typeof listPlaces>>) {
 	}));
 }
 
-// ---- AI calls (ILMU first, Gemini fallback) ----
-// The key is the Cloudflare secret AI_API_KEY (or GEMINI_API_KEY).
+// ---- AI calls (ILMU primary, Gemini optional fallback, deterministic last) ----
+// ILMU API is OpenAI-compatible: POST https://api.ilmu.ai/v1/chat/completions
+// with Bearer ILMU_API_KEY (the Cloudflare secret). Model: ilmu-glm-5.3-flash.
+// If the key is missing or billing fails, aiComplete throws and the route
+// falls back to the deterministic reply built from the D1 results.
 
 async function aiComplete(prompt: string, system: string): Promise<string> {
 	const { getCloudflareContext } = await import("@opennextjs/cloudflare");
 	const env = (await getCloudflareContext()).env as unknown as Record<string, string | undefined>;
 
-	const ilmuKey = env.AI_API_KEY;
-	const ilmuBase = env.AI_API_BASE ?? "https://api.ilmu.ai/v1";
+	const ilmuKey = env.ILMU_API_KEY;
 	if (ilmuKey) {
-		const res = await fetch(`${ilmuBase}/chat/completions`, {
+		const res = await fetch("https://api.ilmu.ai/v1/chat/completions", {
 			method: "POST",
-			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ilmuKey}` },
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${ilmuKey}`,
+			},
 			body: JSON.stringify({
-				model: env.AI_MODEL ?? "ilmu-default",
+				model: "ilmu-glm-5.3-flash",
 				messages: [
 					{ role: "system", content: system },
 					{ role: "user", content: prompt },
@@ -126,6 +131,7 @@ async function aiComplete(prompt: string, system: string): Promise<string> {
 		}
 	}
 
+	// optional fallback when no ILMU key or the request failed
 	const geminiKey = env.GEMINI_API_KEY;
 	if (geminiKey) {
 		const res = await fetch(
@@ -208,5 +214,3 @@ function dropUnknownPlaceNames(reply: string, places: { name: string }[]): strin
 	}
 	return reply;
 }
-
-export const _internal = { distanceKm, AREA_CENTRE };

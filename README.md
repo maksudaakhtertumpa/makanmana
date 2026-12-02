@@ -8,8 +8,18 @@ Halal food finder for **Seri Kembangan, Selangor** (centre 3.03333, 101.71667, r
 ## Stack
 
 Next.js (App Router) + TypeScript + Tailwind CSS v4 on Cloudflare Workers (OpenNext adapter),
-Cloudflare D1 (database), Better Auth (email + password only). The AI search (Ask MakanMana)
-will use the ILMU model API, or the Gemini API as fallback; the key is a Cloudflare secret.
+Cloudflare D1 (database), Better Auth (email + password only).
+
+**Ask MakanMana AI:** the ILMU API (`https://api.ilmu.ai/v1/chat/completions`, model
+`ilmu-glm-5.3-flash`, OpenAI-compatible). Gemini is an optional fallback
+(`GEMINI_API_KEY`). Set the key yourself — never paste keys in chats or commits:
+
+```bash
+npx wrangler secret put ILMU_API_KEY
+```
+
+If the key is missing or the plan expires, Ask still works: it answers with a
+deterministic reply built from the D1 results (nearest places by name).
 
 ## Layout
 
