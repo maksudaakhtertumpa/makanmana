@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionUser, getDB } from "@/lib/server";
+import { BackButton } from "@/components/back-button";
 import { AdminClient } from "./admin-client";
 
 export const dynamic = "force-dynamic";

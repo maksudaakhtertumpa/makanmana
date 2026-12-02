@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, X, EyeOff, Eye, AlertTriangle } from "lucide-react";
 import { HalalBadge } from "@/components/badges";
+import { BackButton } from "@/components/back-button";
 import type { AdminPlace, AdminReport, AdminReview } from "./page";
 
 const REASON_LABELS: Record<string, string> = {
@@ -36,6 +37,9 @@ export function AdminClient({
 
 	return (
 		<main className="flex-1 py-5 px-5 md:px-[4%] max-w-[1280px] mx-auto w-full flex flex-col gap-5">
+			<header>
+				<BackButton />
+			</header>
 			<h1 className="text-[24px] font-bold text-ink">Admin queue</h1>
 
 			<div className="grid grid-cols-3 gap-3">
