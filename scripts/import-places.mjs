@@ -8,6 +8,38 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
+// Convert a raw opening_hours value to the app's JSON format:
+//   "Mo-Su 09:30-21:30" -> {"days":"Mo-Su","open":"09:30","close":"21:30"}
+//   "24/7"              -> {"allDay":true}
+//   "10:00-22:00"       -> {"open":"10:00","close":"22:00"}
+// Unparseable or empty values become "" so the UI shows "Hours not checked".
+function toHoursJson(raw) {
+	const s = String(raw ?? "").trim();
+	if (!s) return "";
+	if (/^24\s*\/\s*7$/i.test(s)) return JSON.stringify({ allDay: true });
+
+	const withDays = s.match(
+		/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Su|Sa))?)\s+(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/i
+	);
+	if (withDays) {
+		return JSON.stringify({
+			days: withDays[1],
+			open: `${withDays[2].padStart(2, "0")}:${withDays[3]}`,
+			close: `${withDays[4].padStart(2, "0")}:${withDays[5]}`,
+		});
+	}
+
+	const plain = s.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+	if (plain) {
+		return JSON.stringify({
+			open: `${plain[1].padStart(2, "0")}:${plain[2]}`,
+			close: `${plain[3].padStart(2, "0")}:${plain[4]}`,
+		});
+	}
+
+	return "";
+}
+
 const remote = process.argv.includes("--remote");
 const dbArgs = remote
 	? ["d1", "execute", "makanmana-db", "--remote"]
@@ -102,6 +134,11 @@ for (const row of rows) {
 		continue;
 	}
 
+	const hoursJson = toHoursJson(place.opening_hours);
+	if (place.opening_hours && !hoursJson) {
+		console.log(`HOURS unparsed, stored empty ("Hours not checked"): ${place.name} [${place.opening_hours}]`);
+	}
+
 	// does the place exist by name?
 	const existing = JSON.parse(
 		run(
@@ -119,7 +156,7 @@ for (const row of rows) {
 				address = '${esc(place.address)}',
 				cuisine = '${esc(place.cuisine)}',
 				price_level = ${parseInt(place.price_level) || 2},
-				opening_hours = '${esc(place.opening_hours)}',
+				opening_hours = '${esc(hoursJson)}',
 				halal_status = '${place.halal_status}',
 				status_note = '${esc(place.status_note)}',
 				status_source = '${esc(place.status_source)}',
@@ -132,7 +169,7 @@ for (const row of rows) {
 				cert_expiry, dishes, status)
 			 VALUES ('${esc(place.name)}', ${lat}, ${lng}, '${esc(place.address)}',
 				'${esc(place.cuisine)}', ${parseInt(place.price_level) || 2},
-				'${esc(place.opening_hours)}', '${place.halal_status}',
+				'${esc(hoursJson)}', '${place.halal_status}',
 				'${esc(place.status_note)}', '${esc(place.status_source)}',
 				'${esc(place.checked_at)}', '${esc(place.cert_expiry)}',
 				'${esc(place.dishes)}', 'live')`;

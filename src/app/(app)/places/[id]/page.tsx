@@ -7,6 +7,7 @@ import { HalalBadge, Rating } from "@/components/badges";
 import { Plate } from "@/components/plate";
 import { badge } from "@/lib/halal";
 import { distanceKm, priceLabel, DIRECTION_LINKS, AREA_CENTRE } from "@/lib/geo";
+import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 import { PlaceActions } from "./place-actions";
 import { Background } from "@/components/background";
 
@@ -103,7 +104,7 @@ export default async function PlacePage({
 				</div>
 
 				<div className="grid grid-cols-3 gap-2">
-					<Meta icon={<Clock size={16} />} label={place.opening_hours || "Hours unknown"} />
+					<Meta icon={<Clock size={16} />} label={formatHours(place.opening_hours) || HOURS_UNKNOWN} />
 					<Meta icon={<UtensilsCrossed size={16} />} label={place.cuisine} />
 					<Meta icon={<MapPin size={16} />} label={priceLabel(place.price_level)} />
 				</div>

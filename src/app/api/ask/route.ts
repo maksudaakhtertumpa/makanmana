@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { listPlaces } from "@/lib/places";
 import { priceLabel } from "@/lib/geo";
-import { isOpenNow } from "@/lib/hours";
+import { isOpenNow, formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 
 export const runtime = "nodejs";
 
@@ -192,7 +192,9 @@ async function writeReply(
 		.map(
 			(p) =>
 				`- ${p.name} | ${p.cuisine} | ${priceLabel(p.price_level)} | ${p.halal_status} | ${
-					isOpenNow(p.opening_hours) ? "open now" : `hours: ${p.opening_hours}`
+					isOpenNow(p.opening_hours)
+						? "open now"
+						: `hours: ${formatHours(p.opening_hours) || HOURS_UNKNOWN}`
 				} | ${p.distance_km} km away`
 		)
 		.join("\n");

@@ -7,6 +7,7 @@ import { useGeo } from "@/hooks/use-geo";
 import type { PlaceCard } from "@/lib/places";
 import { HalalBadge } from "@/components/badges";
 import { walkMinutes, driveMinutes, DIRECTION_LINKS } from "@/lib/geo";
+import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 
 // Leaflet needs window; load the map itself lazily.
 const MapView = dynamic(() => import("@/components/map-view"), {
@@ -108,7 +109,7 @@ function BottomSheet({
 			<div>
 				<h2 className="text-[17px] font-semibold text-ink pr-8">{place.name}</h2>
 				<p className="text-[12px] text-muted mt-0.5">
-					{place.cuisine} · {place.opening_hours || "Hours unknown"}
+					{place.cuisine} · {formatHours(place.opening_hours) || HOURS_UNKNOWN}
 				</p>
 				<HalalBadge status={place.halal_status} className="mt-1.5" />
 			</div>
