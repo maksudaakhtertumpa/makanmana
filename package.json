@@ -14,6 +14,9 @@
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.3",
+    "better-auth": "^1.7.29",
+    "kysely": "^0.29.9",
+    "kysely-d1": "^0.4.0",
     "next": "16.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -29,5 +32,8 @@
     "tailwindcss": "^4",
     "typescript": "^5.7.4",
     "wrangler": "^4.170.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261129.1": true
   }
 }
