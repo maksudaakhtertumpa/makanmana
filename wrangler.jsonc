@@ -31,6 +31,13 @@
 			"service": "makanmana"
 		}
 	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "makanmana-db",
+			"database_id": "6e39b537-126a-4b15-8a1b-0043c8bd1f24"
+		}
+	],
 	"observability": {
 		"enabled": true
 	},
