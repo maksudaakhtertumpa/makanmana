@@ -14,7 +14,7 @@ export function PlaceCardGrid({ place }: { place: PlaceCardType }) {
 			<div className="-mt-2 w-20 h-20 rounded-full overflow-hidden shadow-soft -mt-2 mb-2">
 				<Plate name={place.name} cuisine={place.cuisine} id={place.id} size={80} />
 			</div>
-			<h3 className="text-[15px] font-semibold text-ink leading-tight">{place.name}</h3>
+			<h3 className="text-[15px] font-semibold text-ink leading-tight break-words">{place.name}</h3>
 			<p className="text-[12px] text-muted mt-0.5">
 				{place.cuisine} · {place.distance_km.toFixed(1)} km
 			</p>
@@ -61,7 +61,7 @@ export function PopularCard({ place }: { place: PlaceCardType }) {
 			<div className="w-[72px] h-[72px] rounded-full overflow-hidden shadow-soft -mt-6 mb-2 ring-4 ring-surface">
 				<Plate name={place.name} cuisine={place.cuisine} id={place.id} size={72} />
 			</div>
-			<h3 className="text-[14px] font-semibold text-ink leading-tight line-clamp-2">{place.name}</h3>
+			<h3 className="text-[14px] font-semibold text-ink leading-tight line-clamp-2 break-words w-full">{place.name}</h3>
 			<Rating value={place.avg_rating} count={place.review_count} className="mt-1" />
 			<HalalBadge status={place.halal_status} className="mt-2" />
 			<p className="text-[11px] text-muted mt-1.5">{place.distance_km.toFixed(1)} km</p>

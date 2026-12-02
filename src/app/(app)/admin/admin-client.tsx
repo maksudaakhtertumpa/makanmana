@@ -125,11 +125,11 @@ export function AdminClient({
 							<div className="flex items-start gap-2">
 								<AlertTriangle size={18} className="text-danger mt-0.5 shrink-0" />
 								<div className="min-w-0">
-									<h2 className="text-[15px] font-semibold text-ink">{r.place_name}</h2>
-									<p className="text-[12px] text-muted">
+									<h2 className="text-[15px] font-semibold text-ink truncate">{r.place_name}</h2>
+									<p className="text-[12px] text-muted truncate">
 										{REASON_LABELS[r.reason] ?? r.reason} · reported by {r.reporter}
 									</p>
-									{r.note && <p className="text-[13px] text-ink mt-1">{r.note}</p>}
+									{r.note && <p className="text-[13px] text-ink mt-1 break-words">{r.note}</p>}
 								</div>
 							</div>
 							<div className="flex gap-2">
