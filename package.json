@@ -12,7 +12,8 @@
 		"preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
 		"cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts",
 		"delete-demo": "node scripts/delete-demo.mjs",
-		"import-places": "node scripts/import-places.mjs"
+		"import-places": "node scripts/import-places.mjs",
+		"fetch-candidates": "node scripts/fetch-candidates.mjs"
 	},
 	"dependencies": {
 		"@opennextjs/cloudflare": "^1.20.3",

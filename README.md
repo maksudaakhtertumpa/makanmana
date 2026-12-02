@@ -28,6 +28,25 @@ deterministic reply built from the D1 results (nearest places by name).
 - `src/app/dev/` — temporary smoke-test page (removed when real screens land)
 - `wrangler.jsonc` — worker + D1 binding config
 
+## Data scripts
+
+- `npm run import-places` — load `data/places.csv` into the **local** D1; add
+  `-- --remote` for the **live** database. Rows are matched and updated by
+  `name` (no duplicates). Rows with an empty `halal_status` are skipped.
+- `npm run fetch-candidates` — refresh `data/places-candidates.csv` from
+  OpenStreetMap via the Overpass API (restaurants, fast food, cafes, food
+  courts within 3 km of Seri Kembangan). This file is a **human review list**:
+  every row has `halal_status = unverified`; an OSM `diet:halal` tag only
+  becomes the note "OSM tag: halal". Do **not** import it directly — check the
+  places, set halal status by hand and move them into `data/places.csv`.
+- `npm run delete-demo` — remove the 5 demo sample places (and their reviews,
+  reports, favourites) from the local database; `-- --remote` for live.
+
+**OpenStreetMap credit (ODbL):** candidate places come from
+© OpenStreetMap contributors, available under the
+[Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/).
+Map tiles in the app are © OpenStreetMap contributors.
+
 ## Secrets
 
 `BETTER_AUTH_SECRET` is stored as a Cloudflare Worker secret and in local `.dev.vars`
