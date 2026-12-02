@@ -23,6 +23,19 @@ will use the ILMU model API, or the Gemini API as fallback; the key is a Cloudfl
 `BETTER_AUTH_SECRET` is stored as a Cloudflare Worker secret and in local `.dev.vars`
 (gitignored). The AI API key will be added the same way. Never commit secrets.
 
+## R2 photos (one-time setup)
+
+R2 needs to be enabled once in the Cloudflare dashboard (Storage & Databases → R2 —
+free tier, no card charge). Then:
+
+```bash
+npx wrangler r2 bucket create makanmana-media
+```
+
+and uncomment the `r2_buckets` block in `wrangler.jsonc`, then redeploy.
+Until then, photo uploads return a friendly "not ready" error and places show
+drawn plates instead of photos.
+
 ## Commands
 
 - `npm run dev` — local dev
