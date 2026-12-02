@@ -1,0 +1,207 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Check, X, EyeOff, Eye, AlertTriangle } from "lucide-react";
+import { HalalBadge } from "@/components/badges";
+import type { AdminPlace, AdminReport, AdminReview } from "./page";
+
+const REASON_LABELS: Record<string, string> = {
+	halal_status: "Halal status is wrong",
+	closed: "Place is closed for good",
+	location_hours: "Wrong location or hours",
+	price_menu: "Wrong price or menu",
+	other: "Something else",
+};
+
+export function AdminClient({
+	pendingPlaces,
+	pendingReports,
+	reviews,
+}: {
+	pendingPlaces: AdminPlace[];
+	pendingReports: AdminReport[];
+	reviews: AdminReview[];
+}) {
+	const [tab, setTab] = useState<"places" | "reports" | "reviews">("places");
+
+	async function call(path: string, body: Record<string, unknown>) {
+		await fetch(path, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+		});
+		window.location.reload();
+	}
+
+	return (
+		<main className="flex-1 py-5 px-5 md:px-[4%] max-w-[1280px] mx-auto w-full flex flex-col gap-5">
+			<h1 className="text-[24px] font-bold text-ink">Admin queue</h1>
+
+			<div className="grid grid-cols-3 gap-3">
+				<Count n={pendingPlaces.length} label="New places" />
+				<Count n={pendingReports.length} label="Reports" />
+				<Count n={reviews.filter((r) => r.hidden).length} label="Hidden reviews" />
+			</div>
+
+			<div className="flex gap-2">
+				{(
+					[
+						["places", "New places"],
+						["reports", "Reports"],
+						["reviews", "Reviews"],
+					] as const
+				).map(([key, label]) => (
+					<button
+						key={key}
+						type="button"
+						onClick={() => setTab(key)}
+						aria-pressed={tab === key}
+						className={`h-11 px-4 rounded-chip text-[13px] font-medium ${
+							tab === key ? "bg-accent text-ink" : "bg-surface border border-border text-ink"
+						}`}
+					>
+						{label}
+					</button>
+				))}
+			</div>
+
+			{tab === "places" && (
+				<section className="flex flex-col gap-3">
+					{pendingPlaces.length === 0 && <Empty text="No new places waiting." />}
+					{pendingPlaces.map((p) => (
+						<div key={p.id} className="bg-surface rounded-card shadow-card p-4 flex flex-col gap-3 fade-up">
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<h2 className="text-[15px] font-semibold text-ink truncate">{p.name}</h2>
+									<p className="text-[12px] text-muted truncate">
+										{p.address || "No address"} · {p.cuisine}
+									</p>
+									<HalalBadge status={p.halal_status} className="mt-1" />
+								</div>
+								{p.cert_photo_url ? (
+									// eslint-disable-next-line @next/next/no-img-element
+									<img
+										src={p.cert_photo_url}
+										alt="Certificate proof"
+										className="w-16 h-16 rounded-[12px] object-cover border border-border"
+									/>
+								) : (
+									<span className="w-16 h-16 rounded-[12px] border border-border bg-bg flex items-center justify-center text-[10px] text-muted-2">
+										No proof
+									</span>
+								)}
+							</div>
+							<div className="flex gap-2">
+								<button
+									type="button"
+									onClick={() => call("/api/admin/places", { id: p.id, action: "approve" })}
+									className="flex-1 h-12 rounded-btn bg-accent text-ink text-sm font-semibold shadow-glow flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+								>
+									<Check size={16} /> Approve
+								</button>
+								<button
+									type="button"
+									onClick={() => call("/api/admin/places", { id: p.id, action: "reject" })}
+									className="flex-1 h-12 rounded-btn bg-surface border border-border text-danger text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+								>
+									<X size={16} /> Reject
+								</button>
+							</div>
+						</div>
+					))}
+				</section>
+			)}
+
+			{tab === "reports" && (
+				<section className="flex flex-col gap-3">
+					{pendingReports.length === 0 && <Empty text="No pending reports." />}
+					{pendingReports.map((r) => (
+						<div key={r.id} className="bg-surface rounded-card shadow-card p-4 flex flex-col gap-3 fade-up">
+							<div className="flex items-start gap-2">
+								<AlertTriangle size={18} className="text-danger mt-0.5 shrink-0" />
+								<div className="min-w-0">
+									<h2 className="text-[15px] font-semibold text-ink">{r.place_name}</h2>
+									<p className="text-[12px] text-muted">
+										{REASON_LABELS[r.reason] ?? r.reason} · reported by {r.reporter}
+									</p>
+									{r.note && <p className="text-[13px] text-ink mt-1">{r.note}</p>}
+								</div>
+							</div>
+							<div className="flex gap-2">
+								<Link
+									href={`/places/${r.place_id}`}
+									className="flex-1 h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
+								>
+									View place
+								</Link>
+								<button
+									type="button"
+									onClick={() => call("/api/admin/reports", { id: r.id, action: "resolve" })}
+									className="flex-1 h-12 rounded-btn bg-accent text-ink text-sm font-semibold shadow-glow flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+								>
+									<Check size={16} /> Resolve
+								</button>
+								<button
+									type="button"
+									onClick={() => call("/api/admin/reports", { id: r.id, action: "dismiss" })}
+									className="flex-1 h-12 rounded-btn bg-surface border border-border text-danger text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+								>
+									<X size={16} /> Dismiss
+								</button>
+							</div>
+						</div>
+					))}
+				</section>
+			)}
+
+			{tab === "reviews" && (
+				<section className="flex flex-col gap-3">
+					{reviews.length === 0 && <Empty text="No reviews yet." />}
+					{reviews.map((r) => (
+						<div key={r.id} className="bg-surface rounded-card shadow-card p-4 flex flex-col gap-2 fade-up">
+							<div className="flex items-center justify-between gap-2">
+								<div className="min-w-0">
+									<h2 className="text-[14px] font-semibold text-ink truncate">
+										{r.place_name} · {"★".repeat(r.rating)}
+									</h2>
+									<p className="text-[12px] text-muted truncate">
+										by {r.author} {r.hidden ? "· hidden" : ""}
+									</p>
+									{r.text && <p className="text-[13px] text-ink mt-1">{r.text}</p>}
+								</div>
+								<button
+									type="button"
+									onClick={() =>
+										call("/api/admin/reviews", { id: r.id, action: r.hidden ? "unhide" : "hide" })
+									}
+									aria-label={r.hidden ? "Show review" : "Hide review"}
+									className="w-11 h-11 rounded-full bg-bg border border-border flex items-center justify-center text-ink shrink-0 active:scale-[0.97] transition-transform"
+								>
+									{r.hidden ? <Eye size={18} /> : <EyeOff size={18} />}
+								</button>
+							</div>
+						</div>
+					))}
+				</section>
+			)}
+		</main>
+	);
+}
+
+function Count({ n, label }: { n: number; label: string }) {
+	return (
+		<div className="bg-surface rounded-card shadow-soft p-4 flex flex-col items-center">
+			<span className="text-[22px] font-bold text-ink">{n}</span>
+			<span className="text-[11px] text-muted">{label}</span>
+		</div>
+	);
+}
+
+function Empty({ text }: { text: string }) {
+	return (
+		<div className="bg-surface rounded-card shadow-card p-6 text-center">
+			<p className="text-muted text-sm">{text}</p>
+		</div>
+	);
+}

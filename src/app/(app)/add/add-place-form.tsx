@@ -1,0 +1,210 @@
+"use client";
+
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { Camera, MapPin } from "lucide-react";
+import { AREA_CENTRE } from "@/lib/geo";
+import { useGeo } from "@/hooks/use-geo";
+
+const PinPicker = dynamic(() => import("./pin-picker"), {
+	ssr: false,
+	loading: () => <div className="w-full h-[220px] bg-map rounded-card" />,
+});
+
+const STATUSES = [
+	{ value: "jakim", label: "JAKIM certified", hint: "You have seen the certificate" },
+	{ value: "muslim_owned", label: "Muslim-owned", hint: "The owner is Muslim" },
+	{ value: "pork_free", label: "Pork-free only", hint: "No pork on the menu" },
+	{ value: "unverified", label: "Not sure", hint: "Let the admin check" },
+];
+
+export function AddPlaceForm() {
+	const router = useRouter();
+	const { coords, locate, locating } = useGeo();
+	const [name, setName] = useState("");
+	const [address, setAddress] = useState("");
+	const [cuisine, setCuisine] = useState("");
+	const [price, setPrice] = useState(2);
+	const [hours, setHours] = useState("");
+	const [status, setStatus] = useState("unverified");
+	const [certPhoto, setCertPhoto] = useState<File | null>(null);
+	const [pin, setPin] = useState({ lat: AREA_CENTRE.lat, lng: AREA_CENTRE.lng });
+	const [error, setError] = useState("");
+	const [sending, setSending] = useState(false);
+
+	async function submit(e: React.FormEvent) {
+		e.preventDefault();
+		if (!name.trim() || !cuisine.trim()) {
+			setError("Please fill in the name and cuisine.");
+			return;
+		}
+		setSending(true);
+		setError("");
+		const body = new FormData();
+		body.set("name", name);
+		body.set("address", address);
+		body.set("cuisine", cuisine);
+		body.set("price_level", String(price));
+		body.set("opening_hours", hours);
+		body.set("halal_status", status);
+		body.set("lat", String(pin.lat));
+		body.set("lng", String(pin.lng));
+		if (certPhoto) body.set("cert_photo", certPhoto);
+		const res = await fetch("/api/places", { method: "POST", body });
+		setSending(false);
+		if (res.ok) {
+			router.push("/");
+			router.refresh();
+		} else {
+			const data = (await res.json().catch(() => ({}))) as { error?: string };
+			setError(data.error ?? "Could not submit the place. Try again.");
+		}
+	}
+
+	return (
+		<form onSubmit={submit} className="flex flex-col gap-5">
+			<div className="flex flex-col gap-2">
+				<label htmlFor="place-name" className="text-[13px] font-semibold text-ink">
+					Name
+				</label>
+				<input
+					id="place-name"
+					value={name}
+					onChange={(e) => setName(e.target.value)}
+					placeholder="e.g. Nasi Lemak Warisan"
+					className="input"
+				/>
+			</div>
+
+			<div className="flex flex-col gap-2">
+				<label htmlFor="place-address" className="text-[13px] font-semibold text-ink">
+					Address
+				</label>
+				<input
+					id="place-address"
+					value={address}
+					onChange={(e) => setAddress(e.target.value)}
+					placeholder="Street, Seri Kembangan"
+					className="input"
+				/>
+			</div>
+
+			<div className="grid grid-cols-2 gap-3">
+				<div className="flex flex-col gap-2">
+					<label htmlFor="place-cuisine" className="text-[13px] font-semibold text-ink">
+						Cuisine
+					</label>
+					<input
+						id="place-cuisine"
+						value={cuisine}
+						onChange={(e) => setCuisine(e.target.value)}
+						placeholder="Malay, Indian…"
+						className="input"
+					/>
+				</div>
+				<div className="flex flex-col gap-2">
+					<label htmlFor="place-price" className="text-[13px] font-semibold text-ink">
+						Price
+					</label>
+					<select
+						id="place-price"
+						value={price}
+						onChange={(e) => setPrice(parseInt(e.target.value))}
+						className="input"
+					>
+						<option value={1}>RM 1–10</option>
+						<option value={2}>RM 10–30</option>
+						<option value={3}>RM 30+</option>
+					</select>
+				</div>
+			</div>
+
+			<div className="flex flex-col gap-2">
+				<label htmlFor="place-hours" className="text-[13px] font-semibold text-ink">
+					Opening hours
+				</label>
+				<input
+					id="place-hours"
+					value={hours}
+					onChange={(e) => setHours(e.target.value)}
+					placeholder="e.g. 9 AM to 10 PM"
+					className="input"
+				/>
+			</div>
+
+			<div className="flex flex-col gap-2">
+				<span className="text-[13px] font-semibold text-ink">Halal status</span>
+				{STATUSES.map((s) => (
+					<button
+						key={s.value}
+						type="button"
+						onClick={() => setStatus(s.value)}
+						aria-pressed={status === s.value}
+						className={`h-[56px] rounded-btn px-4 flex flex-col justify-center text-left ${
+							status === s.value
+								? "bg-accent-light border border-accent-dark/40"
+								: "bg-surface border border-border"
+						}`}
+					>
+						<span className="text-sm font-medium text-ink">{s.label}</span>
+						<span className="text-[11px] text-muted">{s.hint}</span>
+					</button>
+				))}
+			</div>
+
+			<div className="flex flex-col gap-2">
+				<span className="text-[13px] font-semibold text-ink">Halal certificate photo (optional)</span>
+				<label className="h-[52px] rounded-btn bg-surface border border-border flex items-center gap-2 px-4 text-sm text-muted cursor-pointer">
+					<Camera size={18} className="text-accent-dark" />
+					{certPhoto ? certPhoto.name.slice(0, 30) : "Add certificate photo"}
+					<input
+						type="file"
+						accept="image/*"
+						className="sr-only"
+						onChange={(e) => setCertPhoto(e.target.files?.[0] ?? null)}
+					/>
+				</label>
+			</div>
+
+			<div className="flex flex-col gap-2">
+				<div className="flex items-center justify-between">
+					<span className="text-[13px] font-semibold text-ink">Pin the location</span>
+					<button
+						type="button"
+						onClick={locate}
+						className="h-9 px-3 rounded-chip bg-surface border border-border text-[12px] font-medium text-ink flex items-center gap-1.5"
+					>
+						<MapPin size={14} className="text-you-are-here" />
+						{locating ? "Locating…" : "Use my location"}
+					</button>
+				</div>
+				{coords && (
+					<button
+						type="button"
+						onClick={() => setPin({ lat: coords.lat, lng: coords.lng })}
+						className="text-[12px] text-accent-dark font-semibold self-start"
+					>
+						Drop pin at my location
+					</button>
+				)}
+				<div className="h-[220px] rounded-card overflow-hidden shadow-soft">
+					<PinPicker pin={pin} onPin={setPin} />
+				</div>
+				<p className="text-[11px] text-muted-2">
+					Pin: {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)} · tap the map to move it
+				</p>
+			</div>
+
+			{error && <p className="text-[13px] text-danger">{error}</p>}
+
+			<button
+				type="submit"
+				disabled={sending}
+				className="h-14 rounded-btn bg-accent text-ink font-semibold shadow-glow active:scale-[0.97] transition-transform disabled:opacity-60"
+			>
+				{sending ? "Submitting…" : "Submit for review"}
+			</button>
+		</form>
+	);
+}

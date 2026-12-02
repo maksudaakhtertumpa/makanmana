@@ -1,0 +1,225 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { Flag, Heart, Share2, ChevronLeft, Clock, MapPin, UtensilsCrossed, Navigation } from "lucide-react";
+import { getPlace } from "@/lib/places";
+import { getDB, getSessionUser } from "@/lib/server";
+import { HalalBadge, Rating } from "@/components/badges";
+import { Plate } from "@/components/plate";
+import { badge } from "@/lib/halal";
+import { distanceKm, priceLabel, DIRECTION_LINKS, AREA_CENTRE } from "@/lib/geo";
+import { PlaceActions } from "./place-actions";
+import { Background } from "@/components/background";
+
+export const dynamic = "force-dynamic";
+
+export default async function PlacePage({
+	params,
+}: {
+	params: Promise<{ id: string }>;
+}) {
+	const { id } = await params;
+	const placeId = parseInt(id, 10);
+	if (Number.isNaN(placeId)) notFound();
+	const place = await getPlace(placeId);
+	if (!place) notFound();
+
+	const db = await getDB();
+	const user = await getSessionUser();
+
+	const reviews = (
+		await db
+			.prepare(
+				`SELECT r.id, r.rating, r.text, r.created_at, u.name AS user_name
+				 FROM reviews r JOIN user u ON u.id = r.user_id
+				 WHERE r.place_id = ? AND r.hidden = 0
+				 ORDER BY r.created_at DESC LIMIT 20`
+			)
+			.bind(placeId)
+			.all<{ id: number; rating: number; text: string; created_at: string; user_name: string }>()
+	).results ?? [];
+
+	const pendingHalalReports = (
+		await db
+			.prepare(
+				`SELECT COUNT(*) AS c FROM reports WHERE place_id = ? AND reason = 'halal_status' AND status = 'pending'`
+			)
+			.bind(placeId)
+			.first<{ c: number }>()
+	)?.c ?? 0;
+
+	const isFavourite = user
+		? !!(await db
+				.prepare(`SELECT 1 AS x FROM favourites WHERE user_id = ? AND place_id = ?`)
+				.bind(user.id, placeId)
+				.first())
+		: false;
+
+	const km = distanceKm(AREA_CENTRE.lat, AREA_CENTRE.lng, place.lat, place.lng);
+	const b = badge(place.halal_status);
+
+	return (
+		<div className="min-h-screen flex flex-col pb-[100px] md:pb-0">
+			<Background />
+
+			{/* Yellow header band with doodles */}
+			<header className="bg-accent rounded-b-[36px] px-5 pt-5 pb-16 relative overflow-hidden md:px-[4%] md:rounded-b-[48px]">
+				<div className="max-w-[1280px] mx-auto flex items-center gap-3 relative z-10">
+					<Link
+						href="/"
+						aria-label="Back"
+						className="w-11 h-11 rounded-full bg-surface shadow-soft flex items-center justify-center text-ink active:scale-[0.97] transition-transform"
+					>
+						<ChevronLeft size={20} />
+					</Link>
+					<div className="ml-auto flex gap-2">
+						<PlaceActions
+							placeId={place.id}
+							placeName={place.name}
+							loggedIn={!!user}
+							initialSaved={isFavourite}
+						/>
+					</div>
+				</div>
+				<h1 className="sr-only">{place.name}</h1>
+				{/* doodle circles */}
+				<div aria-hidden="true" className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/25" />
+				<div aria-hidden="true" className="absolute right-16 bottom-2 w-16 h-16 rounded-full bg-white/20" />
+			</header>
+
+			<main className="max-w-[1280px] w-full mx-auto px-5 md:px-[4%] -mt-12 flex flex-col gap-5 relative z-10">
+				{/* Big plate */}
+				<div className="w-[150px] h-[150px] mx-auto rounded-full overflow-hidden shadow-card ring-4 ring-surface spin-in bg-surface">
+					<Plate name={place.name} cuisine={place.cuisine} id={place.id} size={150} />
+				</div>
+
+				<div className="text-center">
+					<h2 className="text-[22px] font-semibold text-ink">{place.name}</h2>
+					<div className="mt-1 flex items-center justify-center gap-3">
+						<Rating value={place.avg_rating} count={place.review_count} />
+						<span className="text-[12px] text-muted">{km.toFixed(1)} km away</span>
+					</div>
+				</div>
+
+				<div className="grid grid-cols-3 gap-2">
+					<Meta icon={<Clock size={16} />} label={place.opening_hours || "Hours unknown"} />
+					<Meta icon={<UtensilsCrossed size={16} />} label={place.cuisine} />
+					<Meta icon={<MapPin size={16} />} label={priceLabel(place.price_level)} />
+				</div>
+
+				{pendingHalalReports >= 3 && (
+					<div className="bg-accent-light rounded-card p-4 text-[13px] text-ink">
+						Being checked — several people reported the halal status of this place.
+					</div>
+				)}
+
+				{/* Halal proof card */}
+				<section className="bg-surface rounded-card shadow-card p-5 flex flex-col gap-2">
+					<HalalBadge status={place.halal_status} />
+					<p className="text-[13px] text-muted">{b.meaning}</p>
+					{place.halal_status === "jakim" && (
+						<div className="mt-1 flex items-center gap-3">
+							<div className="w-16 h-16 rounded-[12px] border border-border bg-bg flex items-center justify-center overflow-hidden">
+								{place.cert_photo_url ? (
+									// eslint-disable-next-line @next/next/no-img-element
+									<img src={place.cert_photo_url} alt="Halal certificate" className="w-full h-full object-cover" />
+								) : (
+									<span className="text-[10px] text-muted-2">No photo</span>
+								)}
+							</div>
+							<p className="text-[12px] text-muted">Certificate photo checked by admin</p>
+						</div>
+					)}
+					{place.halal_status === "not_halal" && (
+						<p className="text-[13px] text-danger">
+							This place serves pork or alcohol and is marked not halal.
+						</p>
+					)}
+				</section>
+
+				{/* Directions */}
+				<section className="flex flex-col gap-3">
+					<h3 className="text-[17px] font-semibold text-ink">Directions</h3>
+					<div className="grid grid-cols-3 gap-2">
+						<a
+							href={DIRECTION_LINKS.google(place.lat, place.lng)}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="h-12 rounded-btn bg-accent text-ink text-[13px] font-semibold flex items-center justify-center shadow-glow active:scale-[0.97] transition-transform"
+						>
+							Google
+						</a>
+						<a
+							href={DIRECTION_LINKS.waze(place.lat, place.lng)}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="h-12 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
+						>
+							Waze
+						</a>
+						<a
+							href={DIRECTION_LINKS.grab()}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="h-12 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
+						>
+							Grab
+						</a>
+					</div>
+					<a
+						href={`/map`}
+						className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.97] transition-transform"
+					>
+						<Navigation size={16} className="text-accent-dark" /> See on map
+					</a>
+				</section>
+
+				{/* Reviews */}
+				<section className="flex flex-col gap-3">
+					<div className="flex items-center justify-between">
+						<h3 className="text-[17px] font-semibold text-ink">Reviews</h3>
+						{user && (
+							<Link
+								href={`/places/${place.id}/review`}
+								className="h-10 px-4 rounded-btn bg-accent text-ink text-[13px] font-semibold flex items-center shadow-glow active:scale-[0.97] transition-transform"
+							>
+								Write a review
+							</Link>
+						)}
+					</div>
+					{!user && (
+						<p className="text-[12px] text-muted">
+							<Link href={`/login?next=/places/${place.id}`} className="text-accent-dark font-semibold">
+								Log in
+							</Link>{" "}
+							to review or report this place.
+						</p>
+					)}
+					{reviews.length === 0 && (
+						<div className="bg-surface rounded-card shadow-card p-5 text-center">
+							<p className="text-muted text-sm">No reviews yet. Be the first!</p>
+						</div>
+					)}
+					{reviews.map((r) => (
+						<div key={r.id} className="bg-surface rounded-card shadow-card p-4 flex flex-col gap-1.5 fade-up">
+							<div className="flex items-center justify-between">
+								<span className="text-[14px] font-semibold text-ink">{r.user_name}</span>
+								<Rating value={r.rating} count={0} showCount={false} />
+							</div>
+							{r.text && <p className="text-[13px] text-muted">{r.text}</p>}
+							<span className="text-[11px] text-muted-2">{r.created_at.slice(0, 10)}</span>
+						</div>
+					))}
+				</section>
+			</main>
+		</div>
+	);
+}
+
+function Meta({ icon, label }: { icon: React.ReactNode; label: string }) {
+	return (
+		<div className="bg-surface rounded-card shadow-soft p-3 flex flex-col items-center gap-1 text-center">
+			<span className="text-accent-dark">{icon}</span>
+			<span className="text-[11px] text-muted leading-tight">{label}</span>
+		</div>
+	);
+}

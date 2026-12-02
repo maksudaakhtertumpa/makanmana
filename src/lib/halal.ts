@@ -1,0 +1,46 @@
+export type HalalStatus =
+	| "jakim"
+	| "muslim_owned"
+	| "pork_free"
+	| "unverified"
+	| "not_halal";
+
+export const HALAL_BADGE: Record<
+	HalalStatus,
+	{ label: string; className: string; pin: string; meaning: string }
+> = {
+	jakim: {
+		label: "JAKIM certified",
+		className: "bg-jakim-bg text-jakim-fg",
+		pin: "#1F6B3A",
+		meaning: "Certificate photo checked by admin",
+	},
+	muslim_owned: {
+		label: "Muslim-owned",
+		className: "bg-muslim-bg text-muslim-fg",
+		pin: "#2F4A9A",
+		meaning: "Owner is Muslim, not certified",
+	},
+	pork_free: {
+		label: "Pork-free only",
+		className: "bg-porkfree-bg text-porkfree-fg",
+		pin: "#8A5A00",
+		meaning: "No pork served; user should check",
+	},
+	unverified: {
+		label: "Unverified",
+		className: "bg-unverified-bg text-unverified-fg",
+		pin: "#5D5866",
+		meaning: "Not checked yet",
+	},
+	not_halal: {
+		label: "Not halal",
+		className: "bg-nothalal-bg text-nothalal-fg",
+		pin: "#B42318",
+		meaning: "Serves pork or alcohol; not halal",
+	},
+};
+
+export function badge(status: string) {
+	return HALAL_BADGE[status as HalalStatus] ?? HALAL_BADGE.unverified;
+}
