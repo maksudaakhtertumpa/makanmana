@@ -1,47 +1,31 @@
-# OpenNext Starter
+# MakanMana
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+Halal food finder for **Seri Kembangan, Selangor** (centre 3.03333, 101.71667, radius 3 km).
 
-## Getting Started
+- **Live:** https://makanmana.makanmana-dev.workers.dev
+- **Dev smoke-test page:** https://makanmana.makanmana-dev.workers.dev/dev (D1 places list + Better Auth sign up / log in)
 
-Read the documentation at https://opennext.js.org/cloudflare.
+## Stack
 
-## Develop
+Next.js (App Router) + TypeScript + Tailwind CSS v4 on Cloudflare Workers (OpenNext adapter),
+Cloudflare D1 (database), Better Auth (email + password only). The AI search (Ask MakanMana)
+will use the ILMU model API, or the Gemini API as fallback; the key is a Cloudflare secret.
 
-Run the Next.js development server:
+## Layout
 
-```bash
-npm run dev
-# or similar package manager command
-```
+- `migrations/` — D1 migrations: app schema, 5 seed places, Better Auth tables
+- `src/lib/auth.ts` — Better Auth instance (per-request, D1 binding from `getCloudflareContext()`)
+- `src/app/dev/` — temporary smoke-test page (removed when real screens land)
+- `wrangler.jsonc` — worker + D1 binding config
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Secrets
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`BETTER_AUTH_SECRET` is stored as a Cloudflare Worker secret and in local `.dev.vars`
+(gitignored). The AI API key will be added the same way. Never commit secrets.
 
-## Preview
+## Commands
 
-Preview the application locally on the Cloudflare runtime:
-
-```bash
-npm run preview
-# or similar package manager command
-```
-
-## Deploy
-
-Deploy the application to Cloudflare:
-
-```bash
-npm run deploy
-# or similar package manager command
-```
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `npm run dev` — local dev
+- `npm run preview` — build and run in the real Workers runtime locally
+- `npm run deploy` — build and deploy to workers.dev
+- `npx wrangler d1 migrations apply makanmana-db --remote` — apply migrations
