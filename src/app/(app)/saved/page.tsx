@@ -15,7 +15,7 @@ export default async function SavedPage() {
 	const db = await getDB();
 	const rows = await db
 		.prepare(
-			`SELECT f.list_name, p.id, p.name, p.lat, p.lng, p.address, p.cuisine, p.price_level,
+			`SELECT f.list_name, p.id, p.name, p.lat, p.lng, p.address, p.cuisine, p.price_level, p.dishes,
 				p.opening_hours, p.halal_status, p.cert_photo_url, p.photo_url, p.avg_rating,
 				p.review_count, p.status, p.created_by
 			 FROM favourites f JOIN places p ON p.id = f.place_id

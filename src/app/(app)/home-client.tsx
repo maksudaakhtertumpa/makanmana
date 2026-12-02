@@ -48,10 +48,18 @@ export function HomeClient({
 	}, [filters.q]);
 
 	const filtered = useMemo(() => {
+		const q = filters.q.trim().toLowerCase();
 		return places.filter((p) => {
 			if (filters.cuisine && p.cuisine !== filters.cuisine) return false;
 			if (filters.max_price && p.price_level > filters.max_price) return false;
-			if (filters.q && !p.name.toLowerCase().includes(filters.q.toLowerCase())) return false;
+			if (q) {
+				// match the place name or any of its dish names (dishes: "a; b; c")
+				const inName = p.name.toLowerCase().includes(q);
+				const inDishes = (p.dishes ?? "")
+					.split(";")
+					.some((d) => d.trim().toLowerCase().includes(q));
+				if (!inName && !inDishes) return false;
+			}
 			return true;
 		});
 	}, [places, filters]);
@@ -76,7 +84,7 @@ export function HomeClient({
 					<input
 						value={filters.q}
 						onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-						placeholder="Search by name…"
+						placeholder="Search by name or dish"
 						aria-label="Search places by name"
 						className="flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted-2"
 					/>

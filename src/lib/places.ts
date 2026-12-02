@@ -17,12 +17,13 @@ export type Place = {
 	review_count: number;
 	status: string;
 	created_by: number | null;
+	dishes: string | null;
 };
 
 export type PlaceCard = Place & { distance_km: number };
 
 const SELECT = `id, name, lat, lng, address, cuisine, price_level, opening_hours,
-	halal_status, cert_photo_url, photo_url, avg_rating, review_count, status, created_by`;
+	halal_status, cert_photo_url, photo_url, avg_rating, review_count, status, created_by, dishes`;
 
 function withDistance(p: Place, from: { lat: number; lng: number }): PlaceCard {
 	return { ...p, distance_km: distanceKm(from.lat, from.lng, p.lat, p.lng) };
@@ -85,9 +86,11 @@ export async function searchPlaces(
 	const db = await getDB();
 	const rows = await db
 		.prepare(
-			`SELECT ${SELECT} FROM places WHERE status = 'live' AND LOWER(name) LIKE ? ORDER BY name LIMIT 20`
+			`SELECT ${SELECT} FROM places WHERE status = 'live'
+				AND (LOWER(name) LIKE ? OR LOWER(COALESCE(dishes, '')) LIKE ?)
+				ORDER BY name LIMIT 20`
 		)
-		.bind(`%${q.toLowerCase()}%`)
+		.bind(`%${q.toLowerCase()}%`, `%${q.toLowerCase()}%`)
 		.all<Place>();
 	return (rows.results ?? []).map((p) => withDistance(p, from));
 }
