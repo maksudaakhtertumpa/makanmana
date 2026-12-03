@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { listPlaces } from "@/lib/places";
+import { cuisineGroup } from "@/lib/cuisine";
 import { isOpenNow, formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 
 export const runtime = "nodejs";
@@ -62,14 +63,17 @@ export async function POST(req: Request) {
 	let matchedBy = "filters";
 	// When the AI is down (or the filters matched nothing), fall back to
 	// matching the question's words against names, dishes and cuisine.
-	// No keyword hits and no filter hits -> honest empty answer.
+	// When the AI is down, always prefer keyword matches (names, dishes,
+	// cuisine groups) over "nothing found" — the closest unverified places
+	// still help, with the not-halal-checked note in the reply. The honest
+	// empty answer is only for zero matches anywhere.
 	if (!aiAvailable || (places.length === 0 && hasAnyFilter(filters))) {
 		const all = await listPlaces({ limit: 60 });
 		const keyword = keywordMatch(question, all);
 		if (keyword.length > 0) {
 			places = keyword.slice(0, 5);
 			matchedBy = "keywords";
-		} else if (!aiAvailable || !hasAnyFilter(filters)) {
+		} else if (places.length === 0) {
 			places = [];
 		}
 	}
@@ -126,6 +130,24 @@ function buildFallbackReply(
 }
 
 // Match question words against place names, dishes and cuisine.
+// Dish words that imply a cuisine group, so "roti canai" matches Indian /
+// mamak places even when those exact words appear nowhere in the place row.
+const DISH_SYNONYMS: Record<string, string[]> = {
+	roti: ["indian"], canai: ["indian"], dosa: ["indian"], thosai: ["indian"],
+	briyani: ["indian"], biryani: ["indian"], curry: ["indian"], mamak: ["indian"],
+	"nasi lemak": ["malay"], rendang: ["malay"], satay: ["malay"],
+	"mee goreng": ["malay", "chinese"], "nasi goreng": ["malay", "chinese"],
+	laksa: ["chinese", "malay"], dim: ["chinese"], dumpling: ["chinese"],
+	"char kway teow": ["chinese"], "bak kut teh": ["chinese"],
+	"nasi kandar": ["indian"], burger: ["fast food", "western"],
+	fries: ["fast food"], pizza: ["western"], pasta: ["western"],
+	spaghetti: ["western"], steak: ["western"], kebab: ["middle eastern"],
+	shawarma: ["middle eastern"], sushi: ["japanese & korean"],
+	ramen: ["japanese & korean"], korean: ["japanese & korean"],
+	kopi: ["cafe & dessert"], coffee: ["cafe & dessert"], cake: ["cafe & dessert"],
+	dessert: ["cafe & dessert"],
+};
+
 function keywordMatch(
 	question: string,
 	places: Awaited<ReturnType<typeof listPlaces>>
@@ -135,17 +157,30 @@ function keywordMatch(
 		"open", "cheap", "murah", "dekat", "sini", "mana", "makan", "saya", "cuba",
 		"and", "or", "to", "in", "for", "with", "some", "any", "please", "cari",
 	]);
-	const words = question
-		.toLowerCase()
+	const q = question.toLowerCase();
+	const words = q
 		.split(/[^a-z0-9]+/)
 		.filter((w) => w.length > 2 && !stop.has(w));
-	if (words.length === 0) return [];
+
+	// dish-word synonyms -> cuisine groups to match against
+	const groups = new Set<string>();
+	for (const [phrase, gs] of Object.entries(DISH_SYNONYMS)) {
+		if (q.includes(phrase)) gs.forEach((g) => groups.add(g));
+	}
+
+	if (words.length === 0 && groups.size === 0) return [];
 	const scored = places
 		.map((p) => {
 			const haystack = `${p.name} ${p.dishes ?? ""} ${p.cuisine}`.toLowerCase();
 			let score = 0;
 			for (const w of words) {
-				if (haystack.includes(w)) score++;
+				if (haystack.includes(w)) score += 2;
+			}
+			if (groups.size > 0) {
+				const placeGroup = cuisineGroup(p.cuisine).toLowerCase();
+				for (const g of groups) {
+					if (placeGroup === g || p.cuisine.toLowerCase().includes(g)) score += 1;
+				}
 			}
 			return { p, score };
 		})

@@ -99,28 +99,6 @@ body {
 	right: -80px;
 	animation: drift 30s ease-in-out infinite alternate-reverse;
 }
-/* Decorative dashed ring: thin, light, low opacity, deep in the background.
-   The container is fixed inset-0 -z-10 pointer-events-none, so it can never
-   overlap or sit above interactive content. Hidden on phones (<640px) where
-   it can crowd the layout. */
-.ring {
-	position: absolute;
-	top: 14%;
-	right: 16%;
-	width: 140px;
-	height: 140px;
-	border: 1.5px dashed rgba(224, 168, 0, 0.15);
-	border-radius: 9999px;
-	opacity: 0.5;
-	animation: spin 22s linear infinite;
-	display: none;
-}
-
-@media (min-width: 640px) {
-	.ring {
-		display: block;
-	}
-}
 .wave {
 	position: absolute;
 	bottom: 16%;
@@ -144,9 +122,6 @@ body {
 @keyframes drift {
 	from { transform: translate(0, 0) scale(1); }
 	to { transform: translate(40px, 30px) scale(1.12); }
-}
-@keyframes spin {
-	to { transform: rotate(360deg); }
 }
 @keyframes waveDrift {
 	from { transform: translateX(0); }

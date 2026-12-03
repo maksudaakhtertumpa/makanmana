@@ -11,7 +11,6 @@ export function Background({ variant = "default" }: { variant?: "default" | "map
 		>
 			<div className="blob blob-a" />
 			<div className="blob blob-b" />
-			<div className="ring" />
 			<svg className="wave" viewBox="0 0 600 80" preserveAspectRatio="none">
 				<path
 					d="M0 40 Q 75 10 150 40 T 300 40 T 450 40 T 600 40"
