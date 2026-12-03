@@ -7,24 +7,32 @@ import type { PlaceCard } from "@/lib/places";
 import { PlaceRow, PopularCard, PlaceCardGrid } from "@/components/place-cards";
 import { priceLabel } from "@/lib/geo";
 import { Plate } from "@/components/plate";
+import { CUISINE_GROUPS, cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
 
 type Filters = {
 	q: string;
-	cuisine: string;
+	group: CuisineGroup | "";
 	max_price: number;
 	open_now: boolean;
 };
 
+// verified (jakim, muslim_owned, pork_free) above unverified
+const verifiedRank = (s: string) => (s === "unverified" || s === "not_halal" ? 1 : 0);
+const byVerifiedThen = (cmp: (a: PlaceCard, b: PlaceCard) => number) => (
+	a: PlaceCard,
+	b: PlaceCard
+) => verifiedRank(a.halal_status) - verifiedRank(b.halal_status) || cmp(a, b);
+
 export function HomeClient({
 	places,
-	cuisines,
+	groupCounts,
 }: {
 	places: PlaceCard[];
-	cuisines: string[];
+	groupCounts: Map<CuisineGroup, number>;
 }) {
 	const [filters, setFilters] = useState<Filters>({
 		q: "",
-		cuisine: "",
+		group: "",
 		max_price: 0,
 		open_now: false,
 	});
@@ -47,13 +55,20 @@ export function HomeClient({
 		return () => clearTimeout(t);
 	}, [filters.q]);
 
+	const inGroup = useMemo(
+		() =>
+			places.filter((p) => {
+				if (!filters.group) return true;
+				return cuisineGroup(p.cuisine) === filters.group;
+			}),
+		[places, filters.group]
+	);
+
 	const filtered = useMemo(() => {
-		const q = filters.q.trim().toLowerCase();
-		return places.filter((p) => {
-			if (filters.cuisine && p.cuisine !== filters.cuisine) return false;
+		return inGroup.filter((p) => {
 			if (filters.max_price && p.price_level > filters.max_price) return false;
-			if (q) {
-				// match the place name or any of its dish names (dishes: "a; b; c")
+			if (filters.q) {
+				const q = filters.q.trim().toLowerCase();
 				const inName = p.name.toLowerCase().includes(q);
 				const inDishes = (p.dishes ?? "")
 					.split(";")
@@ -62,14 +77,20 @@ export function HomeClient({
 			}
 			return true;
 		});
-	}, [places, filters]);
+	}, [inGroup, filters]);
 
 	const popular = useMemo(
-		() => [...places].sort((a, b) => b.avg_rating - a.avg_rating).slice(0, 6),
-		[places]
+		() =>
+			[...inGroup]
+				.sort(byVerifiedThen((a, b) => b.avg_rating - a.avg_rating))
+				.slice(0, 6),
+		[inGroup]
 	);
 
-	const nearby = filtered.slice(0, 10);
+	const nearby = useMemo(
+		() => [...filtered].sort(byVerifiedThen((a, b) => a.distance_km - b.distance_km)).slice(0, 10),
+		[filtered]
+	);
 
 	return (
 		<div className="flex flex-col gap-5 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
@@ -143,22 +164,22 @@ export function HomeClient({
 				<h2 className="text-[17px] font-semibold text-ink">Cuisines</h2>
 				<div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
 					<Chip
-						active={filters.cuisine === ""}
-						onClick={() => setFilters({ ...filters, cuisine: "" })}
+						active={filters.group === ""}
+						onClick={() => setFilters({ ...filters, group: "" })}
 					>
 						<Plate name="all" cuisine="" size={22} />
 						All
 					</Chip>
-					{cuisines.map((c) => (
+					{CUISINE_GROUPS.filter((g) => (groupCounts.get(g) ?? 0) > 0).map((g) => (
 						<Chip
-							key={c}
-							active={filters.cuisine === c}
+							key={g}
+							active={filters.group === g}
 							onClick={() =>
-								setFilters({ ...filters, cuisine: filters.cuisine === c ? "" : c })
+								setFilters({ ...filters, group: filters.group === g ? "" : g })
 							}
 						>
-							<Plate name={c} cuisine={c} size={22} />
-							{c}
+							<Plate name={g} cuisine={g} size={22} />
+							{g}
 						</Chip>
 					))}
 				</div>
@@ -169,7 +190,7 @@ export function HomeClient({
 					<h2 className="text-[17px] font-semibold text-ink">
 						Search results ({filtered.length})
 					</h2>
-					<PlaceList places={filtered} />
+					<PlaceList places={nearby} />
 				</section>
 			)}
 
