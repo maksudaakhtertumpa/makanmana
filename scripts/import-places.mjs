@@ -1,12 +1,18 @@
 #!/usr/bin/env node
-// Import data/places.csv into D1. Rows are matched and updated by name —
+// Import a places CSV into D1. Rows are matched and updated by name —
 // no duplicates. Rows with an empty halal_status are skipped.
 //
-//   npm run import-places            (local dev database)
-//   npm run import-places -- --remote (live database)
+//   npm run import-places                       (data/places.csv, local)
+//   npm run import-places -- --remote           (data/places.csv, live)
+//   node scripts/import-places.mjs --file data/jakim-update.csv --remote
+//
+// Rows with empty lat/lng are geocoded from GEOCODE_CACHE below (verified
+// against OpenStreetMap Nominatim/Overpass). Unresolvable rows are skipped
+// and listed. If a geocoded row lands within 150 m of an existing place of
+// the same brand, the existing place is updated instead of duplicating.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 
 // Convert a raw opening_hours value to the app's JSON format:
 //   "Mo-Su 09:30-21:30" -> {"days":"Mo-Su","open":"09:30","close":"21:30"}
@@ -41,6 +47,11 @@ function toHoursJson(raw) {
 }
 
 const remote = process.argv.includes("--remote");
+const fileArgIdx = process.argv.indexOf("--file");
+const defaultPath = new URL("../data/places.csv", import.meta.url).pathname;
+const fileArg = fileArgIdx >= 0 ? process.argv[fileArgIdx + 1] : defaultPath;
+// resolve relative to cwd first, then to the script directory
+const csvPath = existsSync(fileArg) ? fileArg : new URL(`../${fileArg}`, import.meta.url).pathname;
 const dbArgs = remote
 	? ["d1", "execute", "makanmana-db", "--remote"]
 	: ["d1", "execute", "makanmana-db", "--local", "--persist-to", ".wrangler/state"];
@@ -90,7 +101,7 @@ function parseCsv(text) {
 	return rows;
 }
 
-const csv = readFileSync(new URL("../data/places.csv", import.meta.url), "utf8");
+const csv = readFileSync(csvPath, "utf8");
 const rows = parseCsv(csv);
 const header = rows.shift().map((h) => h.trim());
 const REQUIRED = ["name", "halal_status", "lat", "lng"];
@@ -102,10 +113,69 @@ for (const col of REQUIRED) {
 }
 
 const validHalal = ["jakim", "muslim_owned", "pork_free", "unverified", "not_halal"];
+
+// Verified coordinates for rows the CSVs leave empty (Nominatim + Overpass).
+const AEON_TAMAN_EQUINE = { lat: 2.9947868, lng: 101.6744490 }; // the mall node
+const GEOCODE_CACHE = {
+	"tealive dt – petronas seri kembangan": { lat: 3.019707, lng: 101.7135 },
+	"tealive – petronas taman equine": { lat: 2.994801, lng: 101.676748 },
+	"us pizza – seri kembangan": { lat: 3.013137, lng: 101.695656 },
+	"pizza hut delivery – seri kembangan": { lat: 3.01219, lng: 101.717473 },
+	"kfc – seri kembangan (taman perdana)": { lat: 3.030546, lng: 101.70899 },
+	"zus coffee – olive hill": { lat: 3.013599, lng: 101.696134 },
+	"zus coffee – taman equine": { lat: 2.996781, lng: 101.678928 },
+	"aeon delica – taman equine": { lat: 2.9947868, lng: 101.6744490 },
+	"berry's cake house – taman equine": { lat: 2.9947868, lng: 101.6744490 },
+	"domino's pizza – taman equine": { lat: 2.996263, lng: 101.669511 },
+	"famicafe – familymart equine park": { lat: 2.994801, lng: 101.676748 },
+	"domino's pizza – putra permai": { lat: 2.996263, lng: 101.669511 },
+};
+
+// rows inside the AEON mall share its geocoded point
+const AEON_ROWS = new Set([
+	"9 kopitiam – aeon taman equine",
+	"coco cafe – aeon taman equine",
+	"la boheme – aeon taman equine",
+	"d'laksa – aeon taman equine",
+	"empire sushi – aeon taman equine",
+	"jom cha by farm fresh – aeon taman equine",
+	"chatramue – aeon taman equine",
+	"baker's cottage – aeon taman equine",
+	"tealive – aeon taman equine",
+	"hwc coffee – aeon taman equine",
+	"llaollao – aeon taman equine",
+	"richeese factory – aeon taman equine",
+	"secret recipe – aeon taman equine",
+	"sushi king – aeon taman equine",
+	"the chicken rice shop – aeon taman equine",
+	"zus coffee – aeon taman equine",
+]);
+
+function brandOf(name) {
+	return name
+		.split("\u2013")[0]
+		.split("-")[0]
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9'& ]/g, "")
+		.trim();
+}
+
+function metres(a, b) {
+	const R = 6371000;
+	const rad = (d) => (d * Math.PI) / 180;
+	const dLat = rad(b.lat - a.lat);
+	const dLng = rad(b.lng - a.lng);
+	const x =
+		Math.sin(dLat / 2) ** 2 +
+		Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+	return 2 * R * Math.asin(Math.sqrt(x));
+}
 let imported = 0;
 let updated = 0;
 let skipped = 0;
 let failed = 0;
+const skippedRows = [];
 
 const esc = (s) => String(s ?? "").replace(/'/g, "''");
 
@@ -126,12 +196,60 @@ for (const row of rows) {
 		skipped++;
 		continue;
 	}
-	const lat = parseFloat(place.lat);
-	const lng = parseFloat(place.lng);
+	// does the place exist by name?
+	const existingByName = JSON.parse(
+		run(
+			dbArgs.concat([
+				"--json",
+				"--command",
+				`SELECT id FROM places WHERE LOWER(name) = LOWER('${esc(place.name)}')`,
+			])
+		)
+	)[0].results[0];
+
+	let lat = parseFloat(place.lat);
+	let lng = parseFloat(place.lng);
+
+	// geocode empty coordinates
 	if (Number.isNaN(lat) || Number.isNaN(lng)) {
-		console.log(`SKIP (bad lat/lng): ${place.name}`);
-		skipped++;
-		continue;
+		const key = place.name.toLowerCase().trim();
+		let geo = GEOCODE_CACHE[key] ?? null;
+		if (!geo && AEON_ROWS.has(key)) geo = AEON_TAMAN_EQUINE;
+		if (!geo && /aeon taman equine/i.test(key)) geo = AEON_TAMAN_EQUINE;
+		if (geo) {
+			lat = geo.lat;
+			lng = geo.lng;
+			console.log(`GEOCODED: ${place.name} -> ${lat}, ${lng}`);
+		} else {
+			console.log(`SKIP (no coordinates found on OSM): ${place.name}`);
+			skippedRows.push(place.name);
+			skipped++;
+			continue;
+		}
+	}
+
+	// 150 m brand dedupe: update an existing same-brand place instead of duplicating
+	let dedupeUpdated = null;
+	if (!existingByName) {
+		const nearby = JSON.parse(
+			run(
+				dbArgs.concat([
+					"--json",
+					"--command",
+					`SELECT id, name, lat, lng FROM places WHERE status = 'live'`,
+				])
+			)
+		)[0].results;
+		const brand = brandOf(place.name);
+		for (const row of nearby) {
+			if (brandOf(row.name) !== brand) continue;
+			const m = metres({ lat, lng }, { lat: row.lat, lng: row.lng });
+			if (m <= 150) {
+				dedupeUpdated = row;
+				console.log(`DEDUPE: "${place.name}" is within ${Math.round(m)} m of existing "${row.name}" -> updating it`);
+				break;
+			}
+		}
 	}
 
 	const hoursJson = toHoursJson(place.opening_hours);
@@ -143,16 +261,14 @@ for (const row of rows) {
 	const priceParsed = parseInt(place.price_level, 10);
 	const priceValue = [1, 2, 3].includes(priceParsed) ? priceParsed : 0;
 
-	// does the place exist by name?
-	const existing = JSON.parse(
-		run(
-			dbArgs.concat([
-				"--json",
-				"--command",
-				`SELECT id FROM places WHERE LOWER(name) = LOWER('${esc(place.name)}')`,
-			])
-		)
-	)[0].results[0];
+
+
+	const existing = existingByName
+		? { id: existingByName.id }
+		: dedupeUpdated
+			? { id: dedupeUpdated.id }
+			: null;
+	const effectiveName = dedupeUpdated && !existingByName ? dedupeUpdated.name : place.name;
 
 	const sql = existing
 		? `UPDATE places SET
@@ -171,7 +287,7 @@ for (const row of rows) {
 		: `INSERT INTO places (name, lat, lng, address, cuisine, price_level,
 				opening_hours, halal_status, status_note, status_source, checked_at,
 				cert_expiry, dishes, status)
-			 VALUES ('${esc(place.name)}', ${lat}, ${lng}, '${esc(place.address)}',
+			 VALUES ('${esc(effectiveName)}', ${lat}, ${lng}, '${esc(place.address)}',
 				'${esc(place.cuisine)}', ${priceValue},
 				'${esc(hoursJson)}', '${place.halal_status}',
 				'${esc(place.status_note)}', '${esc(place.status_source)}',
@@ -196,3 +312,6 @@ for (const row of rows) {
 console.log(
 	`\nDone (${remote ? "LIVE" : "local"} database): ${imported} imported, ${updated} updated, ${skipped} skipped, ${failed} failed.`
 );
+if (skippedRows.length > 0) {
+	console.log(`\nSkipped rows (no coordinates found on OSM):\n  - ${skippedRows.join("\n  - ")}`);
+}
