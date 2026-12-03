@@ -195,7 +195,7 @@ async function aiComplete(prompt: string, system: string): Promise<{ text: strin
 	// reject keys with whitespace/quotes early: a pasted token with a space
 	// breaks the Bearer header and ILMU answers 401 invalid_api_key
 	if (/\s/.test(ilmuKey) || ilmuKey.includes('"')) {
-		logAiError("ilmu", `ILMU_API_KEY has invalid characters (len=${ilmuKey.length}) — re-paste it without spaces or quotes`);
+		logAiError("ilmu", `ILMU_API_KEY has invalid characters (len=${ilmuKey.length}) — paste only the key token, no labels, spaces or quotes`);
 		throw new Error("ILMU_API_KEY invalid format");
 	}
 	const res = await fetch("https://api.ilmu.ai/v1/chat/completions", {
