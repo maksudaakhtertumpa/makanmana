@@ -58,9 +58,9 @@ export function PopularCard({ place }: { place: PlaceCardType }) {
 	return (
 		<Link
 			href={`/places/${place.id}`}
-			className="w-[164px] shrink-0 bg-surface rounded-card shadow-card p-4 flex flex-col items-center text-center fade-up active:scale-[0.97] transition-transform"
+			className="w-[164px] shrink-0 bg-surface rounded-card shadow-card p-4 pt-5 flex flex-col items-center text-center fade-up active:scale-[0.97] transition-transform"
 		>
-			<FoodIcon name={place.name} cuisine={place.cuisine} size={28} className="-mt-8 mb-2 ring-4 ring-surface rounded-full float" />
+			<FoodIcon name={place.name} cuisine={place.cuisine} size={28} className="mb-2" />
 			<h3 className="text-[14px] font-bold text-ink leading-tight line-clamp-2 break-words w-full">
 				{place.name}
 			</h3>
