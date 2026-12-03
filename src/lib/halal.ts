@@ -44,3 +44,16 @@ export const HALAL_BADGE: Record<
 export function badge(status: string) {
 	return HALAL_BADGE[status as HalalStatus] ?? HALAL_BADGE.unverified;
 }
+
+// Halal evidence source wording. Never claim a photo we don't have.
+export const SOURCE_TEXT: Record<string, string> = {
+	portal: "Checked on JAKIM Halal Portal",
+	certificate: "Certificate seen in shop",
+	owner: "Owner told us",
+	sign: "Halal sign seen in shop",
+};
+
+export function sourceText(source: string | null): string | null {
+	if (!source) return null;
+	return SOURCE_TEXT[source] ?? null;
+}

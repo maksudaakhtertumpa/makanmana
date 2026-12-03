@@ -18,12 +18,17 @@ export type Place = {
 	status: string;
 	created_by: number | null;
 	dishes: string | null;
+	status_source: string | null;
+	status_note: string | null;
+	checked_at: string | null;
+	cert_expiry: string | null;
 };
 
 export type PlaceCard = Place & { distance_km: number };
 
 const SELECT = `id, name, lat, lng, address, cuisine, price_level, opening_hours,
-	halal_status, cert_photo_url, photo_url, avg_rating, review_count, status, created_by, dishes`;
+	halal_status, cert_photo_url, photo_url, avg_rating, review_count, status, created_by, dishes,
+	status_source, status_note, checked_at, cert_expiry`;
 
 function withDistance(p: Place, from: { lat: number; lng: number }): PlaceCard {
 	return { ...p, distance_km: distanceKm(from.lat, from.lng, p.lat, p.lng) };
@@ -75,7 +80,7 @@ export async function listPlaces(opts: {
 		places = places.filter((p) => isOpenNow(p.opening_hours));
 	}
 	places.sort((a, b) => a.distance_km - b.distance_km);
-	return places.slice(0, opts.limit ?? 60);
+	return places.slice(0, opts.limit ?? 500);
 }
 
 /** Name search: includes not_halal so people can look a place up. */

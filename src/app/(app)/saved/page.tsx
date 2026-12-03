@@ -17,7 +17,7 @@ export default async function SavedPage() {
 		.prepare(
 			`SELECT f.list_name, p.id, p.name, p.lat, p.lng, p.address, p.cuisine, p.price_level, p.dishes,
 				p.opening_hours, p.halal_status, p.cert_photo_url, p.photo_url, p.avg_rating,
-				p.review_count, p.status, p.created_by
+				p.review_count, p.status, p.created_by, p.dishes
 			 FROM favourites f JOIN places p ON p.id = f.place_id
 			 WHERE f.user_id = ? ORDER BY f.created_at DESC`
 		)

@@ -26,7 +26,7 @@ function pinIcon(place: PlaceCard, selected: boolean): L.DivIcon {
 
 function plateSvg(name: string, cuisine: string, id: number | undefined): string {
 	// inline plate doodles for DivIcon HTML, picked by cuisine group like Plate
-	const v = variantFor(cuisine);
+	const v = variantFor(name, cuisine);
 	const fills: Record<string, [string, string, string]> = {
 		nasi: ["#F3E9D2", "#E0A800", "#F3E9D2"],
 		mee: ["#F5D9A8", "#B42318", "#F5D9A8"],
@@ -35,6 +35,10 @@ function plateSvg(name: string, cuisine: string, id: number | undefined): string
 		burger: ["#EBC285", "#8A5A00", "#EBC285"],
 		cup: ["#F1E6D4", "#B42318", "#F1E6D4"],
 		cake: ["#F6D8C3", "#E5484D", "#F6D8C3"],
+		pizza: ["#F3D9A0", "#C0392B", "#F3D9A0"],
+		friedchicken: ["#E8C07A", "#B42318", "#E8C07A"],
+		sandwich: ["#EBC285", "#1F6B3A", "#EBC285"],
+		sushi: ["#F1E6D4", "#B42318", "#F1E6D4"],
 	};
 	const [food, accent] = fills[v];
 	if (v === "nasi")
@@ -49,10 +53,37 @@ function plateSvg(name: string, cuisine: string, id: number | undefined): string
 		return `<path d="M36 40 h28 v18 a14 14 0 0 1 -28 0 Z" fill="#FFFFFF" stroke="${accent}" stroke-width="3"/><path d="M64 44 q10 4 0 12" fill="none" stroke="${accent}" stroke-width="3"/>`;
 	if (v === "cake")
 		return `<path d="M34 52 h32 l4 20 h-40 Z" fill="${food}"/><circle cx="50" cy="44" r="7" fill="${accent}"/><line x1="50" y1="44" x2="50" y2="36" stroke="#B5B0BC" stroke-width="2"/><circle cx="50" cy="34" r="3.5" fill="#E0A800"/>`;
+	if (v === "pizza")
+		return `<circle cx="50" cy="52" r="42" fill="${food}"/><circle cx="50" cy="52" r="42" fill="none" stroke="${accent}" stroke-width="6" stroke-dasharray="5 9"/><circle cx="40" cy="46" r="6" fill="${accent}"/><circle cx="60" cy="54" r="6" fill="#1F6B3A" opacity="0.7"/><circle cx="50" cy="64" r="5" fill="#E0A800"/>`;
+	if (v === "friedchicken")
+		return `<circle cx="50" cy="50" r="38" fill="${food}"/><circle cx="38" cy="42" r="11" fill="${accent}" opacity="0.9"/><circle cx="60" cy="46" r="10" fill="${accent}" opacity="0.9"/><circle cx="49" cy="62" r="10" fill="${accent}" opacity="0.9"/>`;
+	if (v === "sandwich")
+		return `<rect x="28" y="34" width="44" height="11" rx="5.5" fill="${food}"/><rect x="26" y="46" width="48" height="7" rx="3.5" fill="#1F6B3A" opacity="0.7"/><rect x="28" y="54" width="44" height="8" rx="4" fill="${accent}" opacity="0.6"/><rect x="30" y="63" width="40" height="9" rx="4.5" fill="${food}"/>`;
+	if (v === "sushi")
+		return `<rect x="28" y="34" width="44" height="18" rx="9" fill="${food}"/><rect x="31" y="37" width="38" height="9" rx="4.5" fill="#E5484D" opacity="0.8"/><rect x="28" y="54" width="44" height="13" rx="6.5" fill="${food}"/><rect x="31" y="57" width="38" height="8" rx="4" fill="#E5484D" opacity="0.8"/>`;
 	return `<rect x="32" y="22" width="36" height="8" rx="4" fill="${accent}" opacity="0.55"/><rect x="30" y="32" width="40" height="14" rx="6" fill="${food}"/><rect x="30" y="48" width="40" height="14" rx="6" fill="${accent}" opacity="0.8"/><rect x="34" y="66" width="32" height="6" rx="3" fill="#B5B0BC"/>`;
 }
 
-function variantFor(cuisine: string): string {
+const PIN_NAME_KEYWORDS: Array<[RegExp, string]> = [
+	[/pizza|domino/i, "pizza"],
+	[/kfc|chicken|marrybrown|richeese|ayam/i, "friedchicken"],
+	[/burger|mcdonald/i, "burger"],
+	[/subway/i, "sandwich"],
+	[/sushi/i, "sushi"],
+	[/tealive|zus|coffee|kopi|tea|cha\b|mixue|coolblog|starbucks/i, "cup"],
+	[/laksa|mee|noodle/i, "mee"],
+	[/cake|secret recipe|baker|llaollao|berry/i, "cake"],
+];
+
+function variantFor(name: string, cuisine: string): string {
+	const n = name.toLowerCase();
+	for (const [re, v] of PIN_NAME_KEYWORDS) {
+		if (re.test(n)) return v;
+	}
+	return variantForGroup(cuisine);
+}
+
+function variantForGroup(cuisine: string): string {
 	const group = cuisineGroup(cuisine);
 	switch (group) {
 		case "Malay": return "nasi";

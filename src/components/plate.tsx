@@ -4,7 +4,38 @@
 
 import { cuisineGroup } from "@/lib/cuisine";
 
-type Variant = "nasi" | "mee" | "roti" | "grill" | "burger" | "cup" | "cake";
+type Variant =
+	| "nasi"
+	| "mee"
+	| "roti"
+	| "grill"
+	| "burger"
+	| "cup"
+	| "cake"
+	| "pizza"
+	| "friedchicken"
+	| "sandwich"
+	| "sushi";
+
+// Name keywords win over cuisine (per spec): pizza, fried chicken, burger...
+const NAME_KEYWORDS: Array<[RegExp, Variant]> = [
+	[/pizza|domino/i, "pizza"],
+	[/kfc|chicken|marrybrown|richeese|ayam/i, "friedchicken"],
+	[/burger|mcdonald/i, "burger"],
+	[/subway/i, "sandwich"],
+	[/sushi/i, "sushi"],
+	[/tealive|zus|coffee|kopi|tea|cha\b|mixue|coolblog|starbucks/i, "cup"],
+	[/laksa|mee|noodle/i, "mee"],
+	[/cake|secret recipe|baker|llaollao|berry/i, "cake"],
+];
+
+function variantFor(name: string, raw: string): Variant {
+	const n = name.toLowerCase();
+	for (const [re, v] of NAME_KEYWORDS) {
+		if (re.test(n)) return v;
+	}
+	return variantForGroup(raw);
+}
 
 function variantForGroup(raw: string): Variant {
 	switch (cuisineGroup(raw)) {
@@ -52,6 +83,10 @@ const BASE: Record<Variant, { plate: string; food: string; accent: string }> = {
 	burger: { plate: "#FFFFFF", food: "#EBC285", accent: "#8A5A00" },
 	cup: { plate: "#FFFFFF", food: "#F1E6D4", accent: "#B42318" },
 	cake: { plate: "#FFFFFF", food: "#F6D8C3", accent: "#E5484D" },
+	pizza: { plate: "#FFFFFF", food: "#F3D9A0", accent: "#C0392B" },
+	friedchicken: { plate: "#FFFFFF", food: "#E8C07A", accent: "#B42318" },
+	sandwich: { plate: "#FFFFFF", food: "#EBC285", accent: "#1F6B3A" },
+	sushi: { plate: "#FFFFFF", food: "#F1E6D4", accent: "#B42318" },
 };
 
 export function Plate({
@@ -67,7 +102,7 @@ export function Plate({
 	size?: number;
 	className?: string;
 }) {
-	const v = variantForGroup(cuisine);
+	const v = variantFor(name, cuisine);
 	const shift = hueShift(id);
 	const c = {
 		plate: BASE[v].plate,
@@ -144,6 +179,39 @@ export function Plate({
 					<path d="M64 44 q10 4 0 12" fill="none" stroke={c.accent} strokeWidth="2.5" />
 					<rect x="40" y="30" width="20" height="5" rx="2.5" fill={c.accent} opacity="0.5" />
 					<line x1="46" y1="40" x2="46" y2="64" stroke={c.food} strokeWidth="3" />
+				</>
+			)}
+			{v === "pizza" && (
+				<>
+					<circle cx="50" cy="52" r="34" fill={c.food} />
+					<circle cx="50" cy="52" r="34" fill="none" stroke={c.accent} strokeWidth="5" strokeDasharray="4 7" />
+					<circle cx="42" cy="46" r="4.5" fill={c.accent} />
+					<circle cx="58" cy="52" r="4.5" fill={shade("#1F6B3A", shift)} />
+					<circle cx="50" cy="62" r="4" fill={shade("#E0A800", shift)} />
+				</>
+			)}
+			{v === "friedchicken" && (
+				<>
+					<circle cx="50" cy="50" r="30" fill={c.food} />
+					<circle cx="40" cy="42" r="9" fill={c.accent} opacity="0.9" />
+					<circle cx="58" cy="46" r="8" fill={c.accent} opacity="0.9" />
+					<circle cx="49" cy="60" r="8.5" fill={c.accent} opacity="0.9" />
+				</>
+			)}
+			{v === "sandwich" && (
+				<>
+					<rect x="30" y="36" width="40" height="9" rx="4.5" fill={c.food} />
+					<rect x="28" y="45" width="44" height="6" rx="3" fill={shade("#1F6B3A", shift)} opacity="0.7" />
+					<rect x="30" y="51" width="40" height="7" rx="3.5" fill={c.accent} opacity="0.6" />
+					<rect x="32" y="58" width="36" height="8" rx="4" fill={c.food} />
+				</>
+			)}
+			{v === "sushi" && (
+				<>
+					<rect x="30" y="36" width="40" height="16" rx="8" fill={c.food} />
+					<rect x="32" y="38" width="36" height="8" rx="4" fill={shade("#E5484D", shift)} opacity="0.8" />
+					<rect x="30" y="54" width="40" height="11" rx="5.5" fill={c.food} />
+					<rect x="32" y="56" width="36" height="7" rx="3.5" fill={shade("#E5484D", shift)} opacity="0.8" />
 				</>
 			)}
 			{v === "cake" && (

@@ -18,7 +18,8 @@ export type CuisineGroup = (typeof CUISINE_GROUPS)[number];
 const RAW_TO_GROUP: Record<string, CuisineGroup> = {
 	// Malay
 	malay: "Malay", "malaysian": "Malay", nasi: "Malay", lemak: "Malay",
-	satay: "Malay", mamak: "Indian", "banana_leaf": "Indian",
+	satay: "Malay", mamak: "Malay", regional: "Malay", local: "Malay",
+	indonesian: "Malay", warung: "Malay", "banana_leaf": "Indian",
 	// Indian
 	indian: "Indian", roti: "Indian", "north_indian": "Indian", "south_indian": "Indian",
 	dosa: "Indian", briyani: "Indian", curry: "Indian",

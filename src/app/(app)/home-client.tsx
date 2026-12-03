@@ -25,6 +25,7 @@ export function HomeClient({
 	places: PlaceCard[];
 	groupCounts: Map<CuisineGroup, number>;
 }) {
+	const [showCount, setShowCount] = useState(20);
 	const [filters, setFilters] = useState<Filters>({
 		q: "",
 		group: "",
@@ -87,16 +88,16 @@ export function HomeClient({
 		[inGroup]
 	);
 
-	const nearby = useMemo(
+	const nearbyAll = useMemo(
 		() => {
 			const popularIds = new Set(popular.map((p) => p.id));
 			return [...filtered]
 				.filter((p) => !popularIds.has(p.id))
-				.sort((a, b) => a.distance_km - b.distance_km)
-				.slice(0, 10);
+				.sort((a, b) => a.distance_km - b.distance_km);
 		},
 		[filtered, popular]
 	);
+	const nearby = nearbyAll.slice(0, showCount);
 
 	// tailored empty message for the quick filters
 	const emptyNote = filters.jakimOnly
@@ -232,8 +233,19 @@ export function HomeClient({
 					)}
 
 					<section className="flex flex-col gap-4">
-						<h2 className="text-[18px] font-semibold text-ink">Nearby</h2>
+						<h2 className="text-[18px] font-semibold text-ink">
+							Nearby · {nearbyAll.length} place{nearbyAll.length === 1 ? "" : "s"}
+						</h2>
 						<PlaceList places={nearby} emptyNote={emptyNote} />
+						{showCount < nearbyAll.length && (
+							<button
+								type="button"
+								onClick={() => setShowCount((n) => n + 20)}
+								className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold active:scale-[0.97] transition-transform"
+							>
+								Show more ({nearbyAll.length - showCount} left)
+							</button>
+						)}
 					</section>
 				</>
 			)}

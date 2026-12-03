@@ -5,7 +5,7 @@ import { getPlace } from "@/lib/places";
 import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { HalalBadge, Rating } from "@/components/badges";
 import { Plate } from "@/components/plate";
-import { badge } from "@/lib/halal";
+import { badge, sourceText } from "@/lib/halal";
 import { distanceKm, priceLabel, DIRECTION_LINKS, AREA_CENTRE } from "@/lib/geo";
 import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 import { PlaceActions } from "./place-actions";
@@ -58,6 +58,14 @@ export default async function PlacePage({
 		: false;
 
 	const km = distanceKm(AREA_CENTRE.lat, AREA_CENTRE.lng, place.lat, place.lng);
+	const srcText = sourceText(place.status_source);
+	const expired = place.cert_expiry ? new Date(place.cert_expiry) < new Date() : false;
+	const formatCheckedAt = (s: string) =>
+		new Date(s + (s.length === 10 ? "T00:00:00" : "")).toLocaleDateString("en-MY", {
+			day: "numeric",
+			month: "short",
+			year: "numeric",
+		});
 	const b = badge(place.halal_status);
 
 	return (
@@ -115,41 +123,59 @@ export default async function PlacePage({
 					</div>
 				)}
 
-				{/* Halal proof card */}
-				<section className="bg-surface rounded-card shadow-card p-5 flex flex-col gap-2">
+				{/* Halal evidence card */}
+				<section className="bg-surface rounded-card shadow-card p-5 flex flex-col gap-2.5">
 					<HalalBadge status={place.halal_status} />
-					<p className="text-[13px] text-muted">{b.meaning}</p>
-					{place.halal_status === "jakim" && (
-						<div className="mt-1 flex items-center gap-3">
-							<div className="w-16 h-16 rounded-[12px] border border-border bg-bg flex items-center justify-center overflow-hidden">
-								{place.cert_photo_url ? (
-									// eslint-disable-next-line @next/next/no-img-element
-									<img src={place.cert_photo_url} alt="Halal certificate" className="w-full h-full object-cover" />
-								) : (
-									<span className="text-[10px] text-muted-2">No photo</span>
-								)}
-							</div>
-							<p className="text-[12px] text-muted">Certificate photo checked by admin</p>
-						</div>
-					)}
-					{place.halal_status === "not_halal" && (
-						<p className="text-[13px] text-danger">
-							This place serves pork or alcohol and is marked not halal.
+					{place.halal_status === "unverified" ? (
+						<p className="text-[13px] text-muted">
+							We couldn&apos;t verify halal certification for this outlet yet.
 						</p>
+					) : (
+						<>
+							<p className="text-[13px] text-muted">{b.meaning}</p>
+							{place.address && (
+								<p className="text-[13px] text-ink break-words">{place.address}</p>
+							)}
+							{srcText && (
+								<p className="text-[12px] text-muted">
+									<span className="font-semibold text-ink">Source:</span> {srcText}
+								</p>
+							)}
+							{place.status_note && (
+								<p className="text-[12px] text-muted break-words">{place.status_note}</p>
+							)}
+							{place.checked_at && (
+								<p className="text-[12px] text-muted">
+									Checked on {formatCheckedAt(place.checked_at)}
+								</p>
+							)}
+							{place.cert_expiry && (
+								<p className={`text-[12px] font-medium ${expired ? "text-danger" : "text-jakim-fg"}`}>
+									{expired
+										? "Certificate expired, check again"
+										: `Certificate valid until ${formatCheckedAt(place.cert_expiry)}`}
+								</p>
+							)}
+							{place.halal_status === "not_halal" && (
+								<p className="text-[13px] text-danger">
+									This place serves pork or alcohol and is marked not halal.
+								</p>
+							)}
+						</>
 					)}
 				</section>
 
 				{/* Directions */}
 				<section className="flex flex-col gap-3">
 					<h3 className="text-[17px] font-semibold text-ink">Directions</h3>
-					<div className="grid grid-cols-3 gap-2">
+					<div className="grid grid-cols-2 gap-2">
 						<a
 							href={DIRECTION_LINKS.google(place.lat, place.lng)}
 							target="_blank"
 							rel="noopener noreferrer"
 							className="h-12 rounded-btn bg-accent text-ink text-[13px] font-semibold flex items-center justify-center shadow-glow active:scale-[0.97] transition-transform"
 						>
-							Google
+							Google Maps
 						</a>
 						<a
 							href={DIRECTION_LINKS.waze(place.lat, place.lng)}
@@ -159,20 +185,18 @@ export default async function PlacePage({
 						>
 							Waze
 						</a>
-						<a
-							href={DIRECTION_LINKS.grab()}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="h-12 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
-						>
-							Grab
-						</a>
 					</div>
 					<a
 						href={`/map`}
 						className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.97] transition-transform"
 					>
 						<Navigation size={16} className="text-accent-dark" /> See on map
+					</a>
+					<a
+						href={`/places/${place.id}/report`}
+						className="h-12 rounded-btn bg-surface border border-danger/30 text-danger text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.97] transition-transform"
+					>
+						<Flag size={16} /> Report a problem
 					</a>
 				</section>
 
