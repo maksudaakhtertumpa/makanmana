@@ -39,6 +39,7 @@ export function OpenNow({ hours, className = "" }: { hours: string; className?: 
 	);
 }
 
+// Star rating only when the place has at least one review; otherwise nothing.
 export function Rating({
 	value,
 	count,
@@ -52,13 +53,12 @@ export function Rating({
 	showCount?: boolean;
 	className?: string;
 }) {
+	if (count < 1) return null;
 	return (
 		<span className={`inline-flex items-center gap-1 ${className}`}>
 			<Star size={size} className="fill-accent-dark text-accent-dark" aria-hidden="true" />
-			<span className="text-[12px] font-semibold text-ink">
-				{value > 0 ? value.toFixed(1) : "New"}
-			</span>
-			{showCount && count > 0 && <span className="text-[11px] text-muted-2">({count})</span>}
+			<span className="text-[12px] font-semibold text-ink">{value.toFixed(1)}</span>
+			{showCount && <span className="text-[11px] text-muted-2">({count})</span>}
 		</span>
 	);
 }

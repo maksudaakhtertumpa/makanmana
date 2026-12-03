@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Search, Sparkles, SlidersHorizontal } from "lucide-react";
+import { Search, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { PlaceCard } from "@/lib/places";
 import { PlaceRow, PopularCard, PlaceCardGrid } from "@/components/place-cards";
@@ -33,7 +33,6 @@ export function HomeClient({
 		jakimOnly: false,
 	});
 
-	const [searchOpen, setSearchOpen] = useState(false);
 
 	// log searches (debounced) for the admin activity totals
 	const loggedRef = useRef("");
@@ -99,6 +98,15 @@ export function HomeClient({
 		[filtered, popular]
 	);
 
+	// tailored empty message for the quick filters
+	const emptyNote = filters.jakimOnly
+		? "No JAKIM-checked places yet."
+		: filters.max_price === 1
+			? "No places with a known price under RM10 yet."
+			: filters.open_now
+				? "No places are open right now."
+				: undefined;
+
 	return (
 		<div className="flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
 			<header className="flex flex-col gap-3 fade-up">
@@ -128,15 +136,6 @@ export function HomeClient({
 				>
 					<Sparkles size={20} strokeWidth={2} />
 				</Link>
-				<button
-					type="button"
-					aria-label="Filters"
-					aria-expanded={searchOpen}
-					onClick={() => setSearchOpen(!searchOpen)}
-					className="w-[52px] h-[52px] rounded-[16px] bg-surface border border-border text-ink flex items-center justify-center active:scale-[0.97] transition-transform"
-				>
-					<SlidersHorizontal size={20} strokeWidth={2} />
-				</button>
 			</div>
 
 			<div className="flex flex-wrap gap-2 fade-up">
@@ -215,7 +214,7 @@ export function HomeClient({
 					<h2 className="text-[17px] font-semibold text-ink">
 						Search results ({filtered.length})
 					</h2>
-					<PlaceList places={filtered} />
+					<PlaceList places={filtered} emptyNote={emptyNote} />
 				</section>
 			)}
 
@@ -234,7 +233,7 @@ export function HomeClient({
 
 					<section className="flex flex-col gap-4">
 						<h2 className="text-[18px] font-semibold text-ink">Nearby</h2>
-						<PlaceList places={nearby} />
+						<PlaceList places={nearby} emptyNote={emptyNote} />
 					</section>
 				</>
 			)}
@@ -242,11 +241,19 @@ export function HomeClient({
 	);
 }
 
-function PlaceList({ places }: { places: PlaceCard[] }) {
+function PlaceList({
+	places,
+	emptyNote,
+}: {
+	places: PlaceCard[];
+	emptyNote?: string;
+}) {
 	if (places.length === 0) {
 		return (
 			<div className="bg-surface rounded-card shadow-card p-8 text-center">
-				<p className="text-muted text-sm">No matching places yet. Try removing a filter.</p>
+				<p className="text-muted text-sm">
+					{emptyNote ?? "No matching places yet. Try removing a filter."}
+				</p>
 			</div>
 		);
 	}
