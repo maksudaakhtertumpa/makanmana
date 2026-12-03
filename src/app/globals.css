@@ -101,17 +101,26 @@ body {
 }
 /* Decorative dashed ring: thin, light, low opacity, deep in the background.
    The container is fixed inset-0 -z-10 pointer-events-none, so it can never
-   overlap or sit above interactive content. */
+   overlap or sit above interactive content. Hidden on phones (<640px) where
+   it can crowd the layout. */
 .ring {
 	position: absolute;
 	top: 14%;
 	right: 16%;
 	width: 140px;
 	height: 140px;
-	border: 1.5px dashed rgba(224, 168, 0, 0.18);
+	border: 1.5px dashed rgba(224, 168, 0, 0.15);
 	border-radius: 9999px;
-	opacity: 0.6;
+	opacity: 0.5;
 	animation: spin 22s linear infinite;
+	display: none;
+}
+
+@media (min-width: 640px) {
+	.ring {
+		display: block;
+	}
+}
 }
 .wave {
 	position: absolute;

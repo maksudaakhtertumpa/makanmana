@@ -1,6 +1,6 @@
 // Seri Kembangan, Selangor: centre point and radius from the build plan.
 export const AREA_CENTRE = { lat: 3.03333, lng: 101.71667 };
-export const AREA_RADIUS_KM = 3;
+export const AREA_RADIUS_KM = 6;
 
 export function distanceKm(
 	lat1: number,
