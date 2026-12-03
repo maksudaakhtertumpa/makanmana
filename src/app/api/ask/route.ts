@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDB, getSessionUser, logEvent } from "@/lib/server";
+import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { listPlaces } from "@/lib/places";
 import { cuisineGroup } from "@/lib/cuisine";
 import { isOpenNow, formatHours, HOURS_UNKNOWN } from "@/lib/hours";
@@ -40,16 +41,41 @@ type Filters = {
 
 type ReplySource = "ilmu" | "gemini" | "fallback";
 
+const MAX_QUESTION = 300;
+const RATE_LIMIT_REPLY = "Too many questions, please wait a minute.";
+
 export async function POST(req: Request) {
+	// S1: rate limit first — never call ILMU when limited
+	const ip = clientIp(req);
+	const perMinute = await checkRateLimit("ask-min", ip, 10, 60);
+	if (!perMinute.allowed) {
+		return NextResponse.json({ reply: RATE_LIMIT_REPLY, places: [], source: "rate-limited" });
+	}
+	const perDay = await checkRateLimit("ask-day", ip, 100, 86400);
+	if (!perDay.allowed) {
+		return NextResponse.json({ reply: RATE_LIMIT_REPLY, places: [], source: "rate-limited" });
+	}
+
 	const user = await getSessionUser();
 	const body = (await req.json().catch(() => ({}))) as { question?: string };
 	const question = (body.question ?? "").trim();
 	if (!question) {
 		return NextResponse.json({ reply: OFF_TOPIC_REPLY, places: [], source: "fallback" });
 	}
+	if (question.length > MAX_QUESTION) {
+		return NextResponse.json(
+			{
+				reply: "That question is too long — please keep it under 300 characters.",
+				places: [],
+				source: "fallback",
+			},
+			{ status: 400 }
+		);
+	}
 	const language = user?.language === "ms" ? "ms" : "en";
 
-	await logEvent({ type: "ask", userId: user?.id ?? null, query: question.slice(0, 300) });
+	// S2: privacy — ask events store the query only, never the userId
+await logEvent({ type: "ask", query: question.slice(0, 100) });
 
 	// Off-topic guard before spending an AI call (misspellings normalised)
 	if (!FOOD_WORDS.test(normaliseQuestion(question))) {

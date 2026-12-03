@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser, getDB, getR2 } from "@/lib/server";
+import { allowedImage, mediaKey } from "@/lib/upload";
 
 export const dynamic = "force-dynamic";
 
@@ -25,15 +26,20 @@ export async function POST(
 	}
 	const text = String(form.get("text") ?? "").slice(0, 500);
 
-	// optional food photo -> R2
+	// optional food photo -> R2 (validated like /api/upload)
 	let photoUrl: string | null = null;
 	const photo = form.get("photo");
 	if (photo instanceof File && photo.size > 0) {
+		const check = allowedImage(photo);
+		if (!check.ok) {
+			return NextResponse.json({ error: check.reason }, { status: 400 });
+		}
 		const r2 = await getR2();
 		if (r2) {
-			const ext = photo.type.split("/")[1] ?? "jpg";
-			const key = `reviews/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-			await r2.put(key, photo.stream(), { httpMetadata: { contentType: photo.type } });
+			const key = mediaKey("reviews", check.ext);
+			await r2.put(key, photo.stream(), {
+				httpMetadata: { contentType: photo.type },
+			});
 			photoUrl = `/api/media/${key}`;
 		}
 	}

@@ -95,6 +95,16 @@ export function AdminClient({
 										{p.address || "No address"} · {p.cuisine}
 									</p>
 									<HalalBadge status={p.halal_status} className="mt-1" />
+									{p.status_note && (
+										<p className="text-[12px] text-ink mt-1.5 break-words">
+											<span className="font-semibold">Evidence:</span> {p.status_note}
+										</p>
+									)}
+									{p.status_source && (
+										<p className="text-[11px] text-muted">
+											Source: {p.status_source}
+										</p>
+									)}
 								</div>
 								{p.cert_photo_url ? (
 									// eslint-disable-next-line @next/next/no-img-element

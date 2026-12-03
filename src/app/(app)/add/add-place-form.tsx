@@ -12,11 +12,13 @@ const PinPicker = dynamic(() => import("./pin-picker"), {
 	loading: () => <div className="w-full h-[220px] bg-map rounded-card" />,
 });
 
+// D3: normal users cannot claim JAKIM directly — that needs evidence and
+// admin approval. muslim_owned wording follows the review guidance.
 const STATUSES = [
-	{ value: "jakim", label: "JAKIM certified", hint: "You have seen the certificate" },
-	{ value: "muslim_owned", label: "Muslim-owned", hint: "The owner is Muslim" },
+	{ value: "unverified", label: "Unverified", hint: "Let the admin check" },
+	{ value: "muslim_owned", label: "Muslim-owned (I know the owner)", hint: "The owner is Muslim" },
 	{ value: "pork_free", label: "Pork-free only", hint: "No pork on the menu" },
-	{ value: "unverified", label: "Not sure", hint: "Let the admin check" },
+	{ value: "not_halal", label: "Not halal", hint: "Serves pork or alcohol" },
 ];
 
 export function AddPlaceForm() {
@@ -29,6 +31,9 @@ export function AddPlaceForm() {
 	const [hours, setHours] = useState("");
 	const [status, setStatus] = useState("unverified");
 	const [certPhoto, setCertPhoto] = useState<File | null>(null);
+	const [jakimLink, setJakimLink] = useState("");
+	const [jakimClaim, setJakimClaim] = useState(false);
+	const [jakimError, setJakimError] = useState("");
 	const [pin, setPin] = useState({ lat: AREA_CENTRE.lat, lng: AREA_CENTRE.lng });
 	const [error, setError] = useState("");
 	const [sending, setSending] = useState(false);
@@ -39,6 +44,11 @@ export function AddPlaceForm() {
 			setError("Please fill in the name and cuisine.");
 			return;
 		}
+		if (jakimClaim && !certPhoto && !jakimLink.trim()) {
+			setJakimError("A JAKIM claim needs a certificate photo or a portal link.");
+			return;
+		}
+		setJakimError("");
 		setSending(true);
 		setError("");
 		const body = new FormData();
@@ -47,7 +57,9 @@ export function AddPlaceForm() {
 		body.set("cuisine", cuisine);
 		body.set("price_level", String(price));
 		body.set("opening_hours", hours);
-		body.set("halal_status", status);
+		body.set("halal_status", jakimClaim ? "jakim" : status);
+		body.set("jakim_evidence_link", jakimLink.trim());
+		body.set("jakim_claimed", jakimClaim ? "1" : "");
 		body.set("lat", String(pin.lat));
 		body.set("lng", String(pin.lng));
 		if (certPhoto) body.set("cert_photo", certPhoto);
@@ -135,6 +147,43 @@ export function AddPlaceForm() {
 
 			<div className="flex flex-col gap-2">
 				<span className="text-[13px] font-semibold text-ink">Halal status</span>
+				<label className="h-[56px] rounded-btn bg-surface border border-border flex items-center gap-3 px-4 cursor-pointer">
+					<input
+						type="checkbox"
+						checked={jakimClaim}
+						onChange={(e) => setJakimClaim(e.target.checked)}
+						className="accent-[#E0A800]"
+					/>
+					<span className="text-sm font-medium text-ink">I believe it is JAKIM certified</span>
+				</label>
+				{jakimClaim && (
+					<div className="flex flex-col gap-2 bg-accent-light rounded-card p-4 fade-up">
+						<p className="text-[12px] text-ink">
+							JAKIM claims need evidence: a certificate photo or a JAKIM portal link. An
+							admin will verify before the place goes live as JAKIM certified.
+						</p>
+						<label className="text-[12px] font-semibold text-ink" htmlFor="jakim-link">
+							JAKIM portal link (optional)
+						</label>
+						<input
+							id="jakim-link"
+							value={jakimLink}
+							onChange={(e) => setJakimLink(e.target.value)}
+							placeholder="https://www.halal.gov.my/..."
+							className="input"
+						/>
+						<label className="h-[52px] rounded-btn bg-surface border border-border flex items-center gap-2 px-4 text-sm text-muted cursor-pointer">
+							<Camera size={18} className="text-accent-dark" />
+							{certPhoto ? certPhoto.name.slice(0, 30) : "Add certificate photo"}
+							<input
+								type="file"
+								accept="image/jpeg,image/png,image/webp"
+								className="sr-only"
+								onChange={(e) => setCertPhoto(e.target.files?.[0] ?? null)}
+							/>
+						</label>
+					</div>
+				)}
 				{STATUSES.map((s) => (
 					<button
 						key={s.value}
@@ -197,6 +246,7 @@ export function AddPlaceForm() {
 			</div>
 
 			{error && <p className="text-[13px] text-danger">{error}</p>}
+			{jakimError && <p className="text-[13px] text-danger">{jakimError}</p>}
 
 			<button
 				type="submit"

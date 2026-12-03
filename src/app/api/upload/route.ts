@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, getDB, getR2 } from "@/lib/server";
+import { getSessionUser, getR2 } from "@/lib/server";
+import { allowedImage, mediaKey } from "@/lib/upload";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +16,9 @@ export async function POST(req: Request) {
 	if (!(file instanceof File) || file.size === 0) {
 		return NextResponse.json({ error: "No photo given." }, { status: 400 });
 	}
-	if (file.size > 5 * 1024 * 1024) {
-		return NextResponse.json({ error: "Photo must be under 5 MB." }, { status: 400 });
-	}
-	if (!file.type.startsWith("image/")) {
-		return NextResponse.json({ error: "Only image files." }, { status: 400 });
+	const check = allowedImage(file);
+	if (!check.ok) {
+		return NextResponse.json({ error: check.reason }, { status: 400 });
 	}
 
 	const r2 = await getR2();
@@ -27,8 +26,7 @@ export async function POST(req: Request) {
 		return NextResponse.json({ error: "Photo storage is not ready yet." }, { status: 503 });
 	}
 
-	const ext = file.type.split("/")[1] ?? "jpg";
-	const key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+	const key = mediaKey("uploads", check.ext);
 	await r2.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
 	return NextResponse.json({ url: `/api/media/${key}` });
 }

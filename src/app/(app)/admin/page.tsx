@@ -28,7 +28,7 @@ export default async function AdminPage() {
 	const pendingPlaces = (
 		await db
 			.prepare(
-				`SELECT id, name, address, cuisine, halal_status, cert_photo_url, created_at
+				`SELECT id, name, address, cuisine, halal_status, cert_photo_url, created_at, status_note, status_source
 				 FROM places WHERE status = 'pending' ORDER BY created_at DESC`
 			)
 			.all()
@@ -94,6 +94,8 @@ export type AdminPlace = {
 	halal_status: string;
 	cert_photo_url: string | null;
 	created_at: string;
+	status_note: string | null;
+	status_source: string | null;
 };
 
 export type AdminReport = {

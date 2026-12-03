@@ -19,5 +19,7 @@ export async function GET(
 	const headers = new Headers();
 	obj.writeHttpMetadata(headers);
 	headers.set("cache-control", "public, max-age=31536000, immutable");
+	headers.set("X-Content-Type-Options", "nosniff");
+	headers.set("Content-Disposition", "inline");
 	return new NextResponse(obj.body, { headers });
 }
