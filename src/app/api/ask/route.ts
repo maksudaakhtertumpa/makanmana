@@ -11,8 +11,24 @@ const SYSTEM_PROMPT = `You are MakanMana's search helper. Use ONLY the places in
 
 const OFF_TOPIC_REPLY = "I can only help find halal places in MakanMana.";
 
+// Common misspellings of local dish words, normalised before matching.
+const MISSPELLINGS: Record<string, string> = {
+	dagging: "daging", "sup dagging": "sup daging", "ayam goring": "ayam goreng",
+	"nasi lemak": "nasi lemak", "roti chennai": "roti canai", "roti chanai": "roti canai",
+	"nasikandar": "nasi kandar", "briyiani": "briyani", "maggi": "mee",
+	"thosai": "thosai", "kwayteow": "char kway teow", "aiskrim": "ice cream",
+};
+
+function normaliseQuestion(q: string): string {
+	let out = q.toLowerCase();
+	for (const [wrong, right] of Object.entries(MISSPELLINGS)) {
+		out = out.replaceAll(wrong, right);
+	}
+	return out;
+}
+
 const FOOD_WORDS =
-	/(makan|food|halal|nasi|mee|roti|satay|ayam|rice|noodle|bread|chicken|beef|cheap|murah|sedap|delicious|open|buka|tutup|dekat|near|jauh|far|km|price|harga|rm|restaurant|restoran|kedai|cafe|mcd|kfc|breakfast|lunch|dinner|supper|malam|pagi|minum|drink|kopi|coffee|cuisine|indian|chinese|malay|western|fast|burger|jakim|lemak|kandar|supper)/i;
+	/(makan|food|halal|nasi|mee|roti|satay|ayam|rice|noodle|bread|chicken|beef|cheap|murah|sedap|delicious|open|buka|tutup|dekat|near|jauh|far|km|price|harga|rm|restaurant|restoran|kedai|cafe|mcd|kfc|breakfast|lunch|dinner|supper|malam|pagi|minum|drink|kopi|coffee|cuisine|indian|chinese|malay|western|fast|burger|jakim|lemak|kandar|supper|daging|goreng|sup)/i;
 
 type Filters = {
 	cuisine?: string;
@@ -35,8 +51,8 @@ export async function POST(req: Request) {
 
 	await logEvent({ type: "ask", userId: user?.id ?? null, query: question.slice(0, 300) });
 
-	// Off-topic guard before spending an AI call
-	if (!FOOD_WORDS.test(question)) {
+	// Off-topic guard before spending an AI call (misspellings normalised)
+	if (!FOOD_WORDS.test(normaliseQuestion(question))) {
 		return NextResponse.json({ reply: OFF_TOPIC_REPLY, places: [], source: "fallback" });
 	}
 
@@ -148,6 +164,9 @@ const DISH_SYNONYMS: Record<string, string[]> = {
 	ramen: ["japanese & korean"], korean: ["japanese & korean"],
 	kopi: ["cafe & dessert"], coffee: ["cafe & dessert"], cake: ["cafe & dessert"],
 	dessert: ["cafe & dessert"],
+	// local dish words
+	daging: ["malay", "indian"], sup: ["malay", "chinese"], "ayam goreng": ["malay", "fast food"],
+	ayam: ["malay", "fast food"], "goreng": ["malay"], "mee sup": ["chinese"],
 };
 
 function keywordMatch(
@@ -159,7 +178,7 @@ function keywordMatch(
 		"open", "cheap", "murah", "dekat", "sini", "mana", "makan", "saya", "cuba",
 		"and", "or", "to", "in", "for", "with", "some", "any", "please", "cari",
 	]);
-	const q = question.toLowerCase();
+	const q = normaliseQuestion(question);
 	const words = q
 		.split(/[^a-z0-9]+/)
 		.filter((w) => w.length > 2 && !stop.has(w));
