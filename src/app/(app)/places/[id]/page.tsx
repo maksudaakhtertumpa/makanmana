@@ -106,7 +106,7 @@ export default async function PlacePage({
 				<div className="grid grid-cols-3 gap-2">
 					<Meta icon={<Clock size={16} />} label={formatHours(place.opening_hours) || HOURS_UNKNOWN} />
 					<Meta icon={<UtensilsCrossed size={16} />} label={place.cuisine} />
-					<Meta icon={<MapPin size={16} />} label={priceLabel(place.price_level)} />
+					<Meta icon={<MapPin size={16} />} label={priceLabel(place.price_level) || "Price not checked"} />
 				</div>
 
 				{pendingHalalReports >= 3 && (

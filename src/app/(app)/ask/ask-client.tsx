@@ -6,7 +6,7 @@ import { ChatPlaceCard, TypingDots, type ChatPlace } from "@/components/chat-pla
 
 type Message =
 	| { role: "user"; text: string }
-	| { role: "ai"; text: string; places: ChatPlace[] };
+	| { role: "ai"; text: string; places: ChatPlace[]; source?: string };
 
 const SUGGESTIONS = [
 	"Cheap nasi lemak open now near me",
@@ -37,10 +37,19 @@ export function AskClient() {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ question: q }),
 			});
-			const data = (await res.json()) as { reply: string; places: ChatPlace[] };
+			const data = (await res.json()) as {
+				reply: string;
+				places: ChatPlace[];
+				source?: string;
+			};
 			setMessages((m) => [
 				...m,
-				{ role: "ai", text: data.reply ?? "Something went wrong.", places: data.places ?? [] },
+				{
+					role: "ai",
+					text: data.reply ?? "Something went wrong.",
+					places: data.places ?? [],
+					source: data.source,
+				},
 			]);
 		} catch {
 			setMessages((m) => [
@@ -83,6 +92,9 @@ export function AskClient() {
 							<div className="bg-surface rounded-card shadow-soft px-4 py-2.5 text-sm text-ink fade-up">
 								{m.text}
 							</div>
+							<span className="text-[10px] text-muted-2 px-1">
+								{m.source === "ilmu" || m.source === "gemini" ? "AI" : "Basic search"}
+							</span>
 							{m.places.map((p) => (
 								<ChatPlaceCard key={p.id} place={p} />
 							))}

@@ -22,7 +22,9 @@ export function PlaceCardGrid({ place }: { place: PlaceCardType }) {
 			<div className="mt-2 flex items-center gap-2">
 				<HalalBadge status={place.halal_status} />
 			</div>
-			<p className="text-[12px] text-accent-dark font-semibold mt-2">{priceLabel(place.price_level)}</p>
+			{priceLabel(place.price_level) && (
+				<p className="text-[12px] text-accent-dark font-semibold mt-2">{priceLabel(place.price_level)}</p>
+			)}
 			<OpenNow hours={place.opening_hours} className="mt-1" />
 		</Link>
 	);
@@ -40,7 +42,8 @@ export function PlaceRow({ place }: { place: PlaceCardType }) {
 			<div className="min-w-0 flex-1">
 				<h3 className="text-[15px] font-semibold text-ink truncate">{place.name}</h3>
 				<p className="text-[12px] text-muted truncate">
-					{place.distance_km.toFixed(1)} km · {priceLabel(place.price_level)}
+					{place.distance_km.toFixed(1)} km
+					{priceLabel(place.price_level) ? ` · ${priceLabel(place.price_level)}` : ""}
 				</p>
 				<div className="mt-1 flex items-center gap-2 flex-wrap">
 					<HalalBadge status={place.halal_status} />

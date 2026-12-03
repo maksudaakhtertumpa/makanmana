@@ -29,7 +29,8 @@ export function ChatPlaceCard({ place }: { place: ChatPlace }) {
 			<div className="min-w-0 flex-1">
 				<h3 className="text-[14px] font-semibold text-ink truncate">{place.name}</h3>
 				<p className="text-[11px] text-muted">
-					{place.distance_km.toFixed(1)} km · {place.price}
+					{place.distance_km.toFixed(1)} km
+					{place.price ? ` · ${place.price}` : ""}
 					{place.open_now ? " · Open now" : ""}
 				</p>
 				<HalalBadge status={place.halal_status} className="mt-1" />

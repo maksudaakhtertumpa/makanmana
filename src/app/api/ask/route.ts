@@ -1,18 +1,17 @@
 import { NextResponse } from "next/server";
 import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { listPlaces } from "@/lib/places";
-import { priceLabel } from "@/lib/geo";
 import { isOpenNow, formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 
 export const runtime = "nodejs";
 
 // System prompt from the build plan.
-const SYSTEM_PROMPT = `You are MakanMana's search helper. Use ONLY the places in <places>. Never mention any place, dish, price or halal status that is not in <places>. If <places> is empty, say no matching places were found. Reply in the user's language (English or Malay), in 1 to 3 short sentences, and refer to places by their exact name.`;
+const SYSTEM_PROMPT = `You are MakanMana's search helper. Use ONLY the places in <places>. Never mention any place, dish, price or halal status that is not in <places>. Do NOT invent prices or opening hours: only mention a price or opening time if it is given for that place in <places>. If <places> is empty, say no matching places were found. Reply in the user's language (English or Malay), in 1 to 3 short sentences, and refer to places by their exact name.`;
 
 const OFF_TOPIC_REPLY = "I can only help find halal places in MakanMana.";
 
 const FOOD_WORDS =
-	/(makan|food|halal|nasi|mee|roti|satay|ayam|rice|noodle|bread|chicken|beef|cheap|murah|sedap|delicious|open|buka|tutup|dekat|near|jauh|far|km|price|harga|rm|restaurant|restoran|kedai|cafe|mcd|kfc|breakfast|lunch|dinner|supper|malam|pagi|minum|drink|kopi|coffee|cuisine|indian|chinese|malay|western|fast)/i;
+	/(makan|food|halal|nasi|mee|roti|satay|ayam|rice|noodle|bread|chicken|beef|cheap|murah|sedap|delicious|open|buka|tutup|dekat|near|jauh|far|km|price|harga|rm|restaurant|restoran|kedai|cafe|mcd|kfc|breakfast|lunch|dinner|supper|malam|pagi|minum|drink|kopi|coffee|cuisine|indian|chinese|malay|western|fast|burger|jakim|lemak|kandar|supper)/i;
 
 type Filters = {
 	cuisine?: string;
@@ -22,12 +21,14 @@ type Filters = {
 	halal_status?: string;
 };
 
+type ReplySource = "ilmu" | "gemini" | "fallback";
+
 export async function POST(req: Request) {
 	const user = await getSessionUser();
 	const body = (await req.json().catch(() => ({}))) as { question?: string };
 	const question = (body.question ?? "").trim();
 	if (!question) {
-		return NextResponse.json({ reply: OFF_TOPIC_REPLY, places: [] });
+		return NextResponse.json({ reply: OFF_TOPIC_REPLY, places: [], source: "fallback" });
 	}
 	const language = user?.language === "ms" ? "ms" : "en";
 
@@ -35,16 +36,21 @@ export async function POST(req: Request) {
 
 	// Off-topic guard before spending an AI call
 	if (!FOOD_WORDS.test(question)) {
-		return NextResponse.json({ reply: OFF_TOPIC_REPLY, places: [] });
+		return NextResponse.json({ reply: OFF_TOPIC_REPLY, places: [], source: "fallback" });
 	}
 
 	const db = await getDB();
 
 	// Step 1: model turns the question into JSON filters (never answers itself)
-	const filters = await extractFilters(question, language).catch(() => ({}) as Filters);
+	const filterResult = await extractFilters(question, language).catch((e) => {
+		logAiError("filter-extraction", e);
+		return null;
+	});
+	const filters = filterResult?.filters ?? ({} as Filters);
+	const aiAvailable = filterResult !== null;
 
 	// Step 2: query D1 with those filters, at most 5 places
-	const places = await listPlaces({
+	let places = await listPlaces({
 		cuisine: filters.cuisine,
 		max_price: filters.max_price,
 		open_now: filters.open_now,
@@ -53,36 +59,105 @@ export async function POST(req: Request) {
 		limit: 5,
 	});
 
-	// If nothing matched with filters, retry without them so the reply can
-	// suggest the nearest halal places instead of nothing at all.
-	let results = places;
-	if (results.length === 0 && hasAnyFilter(filters)) {
-		results = await listPlaces({ limit: 5 });
+	let matchedBy = "filters";
+	// When the AI is down (or the filters matched nothing), fall back to
+	// matching the question's words against names, dishes and cuisine.
+	// No keyword hits and no filter hits -> honest empty answer.
+	if (!aiAvailable || (places.length === 0 && hasAnyFilter(filters))) {
+		const all = await listPlaces({ limit: 60 });
+		const keyword = keywordMatch(question, all);
+		if (keyword.length > 0) {
+			places = keyword.slice(0, 5);
+			matchedBy = "keywords";
+		} else if (!aiAvailable || !hasAnyFilter(filters)) {
+			places = [];
+		}
 	}
 
-	// Step 3: short reply from the results only; empty result -> fixed reply
+	// verified places (jakim, muslim_owned, pork_free) first in the results
+	const verifiedFirst = [...places].sort((a, b) => {
+		const rank = (s: string) => (s === "unverified" || s === "not_halal" ? 1 : 0);
+		return rank(a.halal_status) - rank(b.halal_status);
+	});
+	const results = verifiedFirst.slice(0, 5);
+
+	// Step 3: short reply from the results only
 	let reply: string;
+	let source: ReplySource;
 	if (results.length === 0) {
-		reply =
-			language === "ms"
-				? "Tiada tempat yang sepadan lagi. Cuba kurangkan satu penapis."
-				: "No matching places yet. Try removing a filter.";
+		reply = "No checked places match that yet.";
+		source = "fallback";
 	} else {
-		reply = await writeReply(question, language, results).catch(() => {
-			// deterministic fallback: name the nearest places without the model
-			const names = results.slice(0, 3).map((p) => p.name).join(", ");
-			return language === "ms"
-				? `Boleh cuba ${names}. Semua dalam 3 km di Seri Kembangan.`
-				: `You could try ${names}. All within 3 km of Seri Kembangan.`;
+		const ai = await writeReply(question, language, results).catch((e) => {
+			logAiError("reply-writing", e);
+			return null;
 		});
-		reply = dropUnknownPlaceNames(reply, results);
+		if (ai) {
+			reply = dropUnknownPlaceNames(ai.text, results);
+			source = ai.source;
+		} else {
+			reply = buildFallbackReply(question, language, results);
+			source = "fallback";
+		}
 	}
 
-	return NextResponse.json({ reply, places: toCards(results) });
+	return NextResponse.json({ reply, places: toCards(results), source, matchedBy });
 }
 
 function hasAnyFilter(f: Filters) {
 	return !!(f.cuisine || f.max_price || f.open_now || f.max_km || f.halal_status);
+}
+
+// Fallback reply: relate to the question by matched words, then distance.
+// Never invents price or hours; calls out unverified-only results.
+function buildFallbackReply(
+	question: string,
+	language: string,
+	places: Awaited<ReturnType<typeof listPlaces>>
+): string {
+	const names = places.slice(0, 3).map((p) => p.name).join(", ");
+	const unverifiedOnly = places.every(
+		(p) => p.halal_status === "unverified" || p.halal_status === "not_halal"
+	);
+	const suffix = unverifiedOnly ? " These places are not halal-checked yet." : "";
+	return language === "ms"
+		? `Boleh cuba ${names}.${suffix}`
+		: `You could try ${names}.${suffix}`;
+}
+
+// Match question words against place names, dishes and cuisine.
+function keywordMatch(
+	question: string,
+	places: Awaited<ReturnType<typeof listPlaces>>
+): Awaited<ReturnType<typeof listPlaces>> {
+	const stop = new Set([
+		"where", "can", "i", "eat", "the", "a", "an", "is", "are", "near", "me", "now",
+		"open", "cheap", "murah", "dekat", "sini", "mana", "makan", "saya", "cuba",
+		"and", "or", "to", "in", "for", "with", "some", "any", "please", "cari",
+	]);
+	const words = question
+		.toLowerCase()
+		.split(/[^a-z0-9]+/)
+		.filter((w) => w.length > 2 && !stop.has(w));
+	if (words.length === 0) return [];
+	const scored = places
+		.map((p) => {
+			const haystack = `${p.name} ${p.dishes ?? ""} ${p.cuisine}`.toLowerCase();
+			let score = 0;
+			for (const w of words) {
+				if (haystack.includes(w)) score++;
+			}
+			return { p, score };
+		})
+		.filter((s) => s.score > 0);
+	if (scored.length === 0) return [];
+	scored.sort((a, b) => b.score - a.score || a.p.distance_km - b.p.distance_km);
+	return scored.map((s) => s.p);
+}
+
+// price only when the place has one (CSV import writes 0 = unknown)
+function placePrice(level: number): string {
+	return level >= 1 && level <= 3 ? ["", "RM 1–10", "RM 10–30", "RM 30+"][level] : "";
 }
 
 function toCards(places: Awaited<ReturnType<typeof listPlaces>>) {
@@ -92,84 +167,78 @@ function toCards(places: Awaited<ReturnType<typeof listPlaces>>) {
 		photo_url: p.photo_url,
 		cuisine: p.cuisine,
 		distance_km: p.distance_km,
-		price: priceLabel(p.price_level),
+		price: placePrice(p.price_level),
 		halal_status: p.halal_status,
 		open_now: isOpenNow(p.opening_hours),
 	}));
 }
 
-// ---- AI calls (ILMU primary, Gemini optional fallback, deterministic last) ----
-// ILMU API is OpenAI-compatible: POST https://api.ilmu.ai/v1/chat/completions
-// with Bearer ILMU_API_KEY (the Cloudflare secret). Model: ilmu-glm-5.3-flash.
-// If the key is missing or billing fails, aiComplete throws and the route
-// falls back to the deterministic reply built from the D1 results.
+// Log AI failures to wrangler tail (never include the key).
+function logAiError(stage: string, err: unknown) {
+	const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+	console.error(`[ask:${stage}] ${msg}`);
+}
 
-async function aiComplete(prompt: string, system: string): Promise<string> {
+// ---- AI calls (ILMU primary, Gemini optional fallback) ----
+// ILMU API: POST https://api.ilmu.ai/v1/chat/completions, Bearer ILMU_API_KEY,
+// model ilmu-glm-5.3-flash, OpenAI-compatible messages format.
+
+async function aiComplete(prompt: string, system: string): Promise<{ text: string; source: ReplySource }> {
 	const { getCloudflareContext } = await import("@opennextjs/cloudflare");
 	const env = (await getCloudflareContext()).env as unknown as Record<string, string | undefined>;
 
 	const ilmuKey = env.ILMU_API_KEY;
-	if (ilmuKey) {
-		const res = await fetch("https://api.ilmu.ai/v1/chat/completions", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${ilmuKey}`,
-			},
-			body: JSON.stringify({
-				model: "ilmu-glm-5.3-flash",
-				messages: [
-					{ role: "system", content: system },
-					{ role: "user", content: prompt },
-				],
-				temperature: 0.2,
-				max_tokens: 300,
-			}),
-		});
-		if (res.ok) {
-			const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-			const text = data.choices?.[0]?.message?.content;
-			if (text) return text;
-		}
+	if (!ilmuKey) {
+		logAiError("ilmu", "ILMU_API_KEY secret is not set");
+		throw new Error("ILMU_API_KEY not set");
 	}
-
-	// optional fallback when no ILMU key or the request failed
-	const geminiKey = env.GEMINI_API_KEY;
-	if (geminiKey) {
-		const res = await fetch(
-			`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-			{
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					systemInstruction: { parts: [{ text: system }] },
-					contents: [{ role: "user", parts: [{ text: prompt }] }],
-					generationConfig: { temperature: 0.2, maxOutputTokens: 300 },
-				}),
-			}
-		);
-		if (res.ok) {
-			const data = (await res.json()) as {
-				candidates?: { content?: { parts?: { text?: string }[] } }[];
-			};
-			const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-			if (text) return text;
-		}
+	const res = await fetch("https://api.ilmu.ai/v1/chat/completions", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Authorization: `Bearer ${ilmuKey}`,
+		},
+		body: JSON.stringify({
+			model: "ilmu-glm-5.3-flash",
+			messages: [
+				{ role: "system", content: system },
+				{ role: "user", content: prompt },
+			],
+			temperature: 0.2,
+			max_tokens: 300,
+		}),
+	}).catch((e: unknown) => {
+		logAiError("ilmu-network", e);
+		throw e;
+	});
+	if (!res.ok) {
+		const body = await res.text().catch(() => "");
+		logAiError("ilmu-http", `HTTP ${res.status} ${body.slice(0, 300)}`);
+		throw new Error(`ILMU HTTP ${res.status}`);
 	}
-
-	throw new Error("no AI available");
+	const data = (await res.json().catch(() => null)) as {
+		choices?: { message?: { content?: string } }[];
+	} | null;
+	const text = data?.choices?.[0]?.message?.content;
+	if (!text) {
+		logAiError("ilmu-empty", "no choices[0].message.content in response");
+		throw new Error("ILMU empty response");
+	}
+	return { text, source: "ilmu" };
 }
 
 const FILTERS_SYSTEM = `You convert a food-search question into JSON filters. Output ONLY minified JSON, no markdown, in this exact shape: {"cuisine": string|null, "max_price": 1|2|3|null, "open_now": boolean|null, "max_km": number|null, "halal_status": "jakim"|"muslim_owned"|"pork_free"|"unverified"|null}. cuisine must be one of the user's words matched to a simple cuisine name like "malay", "indian", "chinese", "western", "fast food". Never invent extra keys.`;
 
-async function extractFilters(question: string, _language: string): Promise<Filters> {
-	const text = await aiComplete(
+async function extractFilters(
+	question: string,
+	_language: string
+): Promise<{ filters: Filters }> {
+	const { text } = await aiComplete(
 		`Question: "${question}". Available cuisines in the database: malay, indian, chinese, western, fast food.`,
 		FILTERS_SYSTEM
 	);
 	const jsonText = text.replace(/```json|```/g, "").trim();
 	const parsed = JSON.parse(jsonText) as Filters;
-	// sanitise: only known keys, drop nulls
 	const out: Filters = {};
 	if (typeof parsed.cuisine === "string" && parsed.cuisine.length < 30) out.cuisine = parsed.cuisine;
 	if ([1, 2, 3].includes(parsed.max_price as number)) out.max_price = parsed.max_price;
@@ -180,37 +249,42 @@ async function extractFilters(question: string, _language: string): Promise<Filt
 		["jakim", "muslim_owned", "pork_free", "unverified"].includes(parsed.halal_status as string)
 	)
 		out.halal_status = parsed.halal_status;
-	return out;
+	return { filters: out };
+}
+
+function placeLines(places: Awaited<ReturnType<typeof listPlaces>>): string {
+	return places
+		.map((p) => {
+			const bits = [`- ${p.name} | cuisine: ${p.cuisine || "unknown"}`];
+			const price = placePrice(p.price_level);
+			bits.push(price ? `| price: ${price}` : "| price: unknown");
+			bits.push(`| halal: ${p.halal_status}`);
+			bits.push(
+				p.opening_hours
+					? `| ${isOpenNow(p.opening_hours) ? "open now" : "currently closed"} (hours: ${formatHours(p.opening_hours)})`
+					: "| hours: unknown"
+			);
+			bits.push(`| ${p.distance_km} km away`);
+			return bits.join(" ");
+		})
+		.join("\n");
 }
 
 async function writeReply(
 	question: string,
 	language: string,
 	places: Awaited<ReturnType<typeof listPlaces>>
-): Promise<string> {
-	const placeLines = places
-		.map(
-			(p) =>
-				`- ${p.name} | ${p.cuisine} | ${priceLabel(p.price_level)} | ${p.halal_status} | ${
-					isOpenNow(p.opening_hours)
-						? "open now"
-						: `hours: ${formatHours(p.opening_hours) || HOURS_UNKNOWN}`
-				} | ${p.distance_km} km away`
-		)
-		.join("\n");
-	const text = await aiComplete(
-		`Question (language: ${language === "ms" ? "Malay" : "English"}): "${question}"\n<places>\n${placeLines}\n</places>`,
+): Promise<{ text: string; source: ReplySource }> {
+	const result = await aiComplete(
+		`Question (language: ${language === "ms" ? "Malay" : "English"}): "${question}"\n<places>\n${placeLines(places)}\n</places>`,
 		SYSTEM_PROMPT
 	);
-	return text.trim();
+	return { text: result.text.trim(), source: result.source };
 }
 
 // Step 5: drop any place name in the reply that is not in the D1 results
 function dropUnknownPlaceNames(reply: string, places: { name: string }[]): string {
 	const known = new Set(places.map((p) => p.name.toLowerCase()));
-	// if the model hallucinated a sentence mentioning unknown restaurants,
-	// replace whole reply with the safe fallback when none of the known
-	// names appear; otherwise keep it simple and return as-is.
 	const mentionsKnown = [...known].some((n) => reply.toLowerCase().includes(n));
 	if (!mentionsKnown && places.length > 0) {
 		const names = places.slice(0, 3).map((p) => p.name).join(", ");

@@ -139,6 +139,10 @@ for (const row of rows) {
 		console.log(`HOURS unparsed, stored empty ("Hours not checked"): ${place.name} [${place.opening_hours}]`);
 	}
 
+	// price_level: keep empty as 0 (unknown) — never default to a made-up price
+	const priceParsed = parseInt(place.price_level, 10);
+	const priceValue = [1, 2, 3].includes(priceParsed) ? priceParsed : 0;
+
 	// does the place exist by name?
 	const existing = JSON.parse(
 		run(
@@ -155,7 +159,7 @@ for (const row of rows) {
 				lat = ${lat}, lng = ${lng},
 				address = '${esc(place.address)}',
 				cuisine = '${esc(place.cuisine)}',
-				price_level = ${parseInt(place.price_level) || 2},
+				price_level = ${priceValue},
 				opening_hours = '${esc(hoursJson)}',
 				halal_status = '${place.halal_status}',
 				status_note = '${esc(place.status_note)}',
@@ -168,7 +172,7 @@ for (const row of rows) {
 				opening_hours, halal_status, status_note, status_source, checked_at,
 				cert_expiry, dishes, status)
 			 VALUES ('${esc(place.name)}', ${lat}, ${lng}, '${esc(place.address)}',
-				'${esc(place.cuisine)}', ${parseInt(place.price_level) || 2},
+				'${esc(place.cuisine)}', ${priceValue},
 				'${esc(hoursJson)}', '${place.halal_status}',
 				'${esc(place.status_note)}', '${esc(place.status_source)}',
 				'${esc(place.checked_at)}', '${esc(place.cert_expiry)}',

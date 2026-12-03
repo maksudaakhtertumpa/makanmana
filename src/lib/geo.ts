@@ -28,8 +28,9 @@ export function driveMinutes(km: number): number {
 	return Math.max(1, Math.round((km / 30) * 60));
 }
 
+// "" when the price is unknown (level 0) — never a made-up default.
 export function priceLabel(level: number): string {
-	return ["", "RM 1–10", "RM 10–30", "RM 30+"][level] ?? "RM 10–30";
+	return ["", "RM 1–10", "RM 10–30", "RM 30+"][level] ?? "";
 }
 
 export const DIRECTION_LINKS = {
