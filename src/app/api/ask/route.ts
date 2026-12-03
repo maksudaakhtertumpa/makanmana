@@ -73,7 +73,9 @@ export async function POST(req: Request) {
 		if (keyword.length > 0) {
 			places = keyword.slice(0, 5);
 			matchedBy = "keywords";
-		} else if (places.length === 0) {
+		} else if (!aiAvailable) {
+			// AI down and the question's words match nothing: nearest places
+			// would be a non-answer, so say so honestly
 			places = [];
 		}
 	}
