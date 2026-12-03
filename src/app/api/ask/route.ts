@@ -192,6 +192,12 @@ async function aiComplete(prompt: string, system: string): Promise<{ text: strin
 		logAiError("ilmu", "ILMU_API_KEY secret is not set");
 		throw new Error("ILMU_API_KEY not set");
 	}
+	// reject keys with whitespace/quotes early: a pasted token with a space
+	// breaks the Bearer header and ILMU answers 401 invalid_api_key
+	if (/\s/.test(ilmuKey) || ilmuKey.includes('"')) {
+		logAiError("ilmu", `ILMU_API_KEY has invalid characters (len=${ilmuKey.length}) — re-paste it without spaces or quotes`);
+		throw new Error("ILMU_API_KEY invalid format");
+	}
 	const res = await fetch("https://api.ilmu.ai/v1/chat/completions", {
 		method: "POST",
 		headers: {
