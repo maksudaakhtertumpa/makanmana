@@ -99,14 +99,18 @@ body {
 	right: -80px;
 	animation: drift 30s ease-in-out infinite alternate-reverse;
 }
+/* Decorative dashed ring: thin, light, low opacity, deep in the background.
+   The container is fixed inset-0 -z-10 pointer-events-none, so it can never
+   overlap or sit above interactive content. */
 .ring {
 	position: absolute;
-	top: 12%;
-	right: 12%;
-	width: 130px;
-	height: 130px;
-	border: 2px dashed rgba(224, 168, 0, 0.3);
+	top: 14%;
+	right: 16%;
+	width: 140px;
+	height: 140px;
+	border: 1.5px dashed rgba(224, 168, 0, 0.18);
 	border-radius: 9999px;
+	opacity: 0.6;
 	animation: spin 22s linear infinite;
 }
 .wave {

@@ -38,8 +38,8 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 	}, [places]);
 
 	return (
-		<div className="fixed inset-0 z-0 md:static md:z-auto md:flex-1 md:min-h-[calc(100vh-4rem)] flex flex-col">
-			<div className="relative flex-1">
+		<div className="fixed inset-0 top-0 bottom-[78px] md:static md:inset-auto md:bottom-auto md:z-auto md:h-[calc(100vh-4rem)] flex flex-col">
+			<div className="relative flex-1 min-h-0">
 				<MapView
 					places={places}
 					centre={centre}
