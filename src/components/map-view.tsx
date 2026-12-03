@@ -5,7 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { PlaceCard } from "@/lib/places";
 import { badge } from "@/lib/halal";
-import { Plate } from "@/components/plate";
+import { cuisineGroup } from "@/lib/cuisine";
 
 // Pins: white circle with a small food image; border colour follows the
 // halal badge. Selected place: bigger yellow pin. User: blue pulsing dot.
@@ -25,13 +25,16 @@ function pinIcon(place: PlaceCard, selected: boolean): L.DivIcon {
 }
 
 function plateSvg(name: string, cuisine: string, id: number | undefined): string {
-	// inline the four plate doodles for use inside DivIcon HTML
-	const v = variantFor(name, cuisine, id);
+	// inline plate doodles for DivIcon HTML, picked by cuisine group like Plate
+	const v = variantFor(cuisine);
 	const fills: Record<string, [string, string, string]> = {
 		nasi: ["#F3E9D2", "#E0A800", "#F3E9D2"],
 		mee: ["#F5D9A8", "#B42318", "#F5D9A8"],
 		roti: ["#EBC98A", "#8A5A00", "#EBC98A"],
-		satay: ["#D9A05B", "#6B6577", "#D9A05B"],
+		grill: ["#D9A05B", "#6B6577", "#D9A05B"],
+		burger: ["#EBC285", "#8A5A00", "#EBC285"],
+		cup: ["#F1E6D4", "#B42318", "#F1E6D4"],
+		cake: ["#F6D8C3", "#E5484D", "#F6D8C3"],
 	};
 	const [food, accent] = fills[v];
 	if (v === "nasi")
@@ -40,17 +43,27 @@ function plateSvg(name: string, cuisine: string, id: number | undefined): string
 		return `<circle cx="50" cy="50" r="42" fill="${food}"/><path d="M28 50 Q 40 30 50 50 T 72 50" stroke="${accent}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M28 60 Q 45 40 62 60" stroke="#B42318" stroke-opacity="0.6" stroke-width="4" fill="none" stroke-linecap="round"/>`;
 	if (v === "roti")
 		return `<circle cx="50" cy="50" r="40" fill="${food}"/><circle cx="50" cy="50" r="28" fill="#DFAF5E"/><circle cx="50" cy="50" r="14" fill="${accent}" opacity="0.8"/>`;
-	return `<rect x="42" y="18" width="9" height="64" rx="4.5" fill="#B5B0BC"/><rect x="33" y="26" width="27" height="17" rx="8.5" fill="${food}"/><rect x="33" y="46" width="27" height="15" rx="7.5" fill="${accent}" opacity="0.75"/>`;
+	if (v === "burger")
+		return `<path d="M28 40 Q 50 24 72 40 Z" fill="${accent}"/><rect x="28" y="40" width="44" height="8" rx="4" fill="#1F6B3A" opacity="0.7"/><rect x="30" y="48" width="40" height="10" rx="5" fill="${food}"/><path d="M28 58 Q 50 70 72 58 Z" fill="${accent}"/>`;
+	if (v === "cup")
+		return `<path d="M36 40 h28 v18 a14 14 0 0 1 -28 0 Z" fill="#FFFFFF" stroke="${accent}" stroke-width="3"/><path d="M64 44 q10 4 0 12" fill="none" stroke="${accent}" stroke-width="3"/>`;
+	if (v === "cake")
+		return `<path d="M34 52 h32 l4 20 h-40 Z" fill="${food}"/><circle cx="50" cy="44" r="7" fill="${accent}"/><line x1="50" y1="44" x2="50" y2="36" stroke="#B5B0BC" stroke-width="2"/><circle cx="50" cy="34" r="3.5" fill="#E0A800"/>`;
+	return `<rect x="32" y="22" width="36" height="8" rx="4" fill="${accent}" opacity="0.55"/><rect x="30" y="32" width="40" height="14" rx="6" fill="${food}"/><rect x="30" y="48" width="40" height="14" rx="6" fill="${accent}" opacity="0.8"/><rect x="34" y="66" width="32" height="6" rx="3" fill="#B5B0BC"/>`;
 }
 
-function variantFor(name: string, cuisine: string, id?: number): string {
-	const c = cuisine.toLowerCase();
-	if (c.includes("nasi") || c.includes("malay")) return "nasi";
-	if (c.includes("mee") || c.includes("noodle") || c.includes("chinese")) return "mee";
-	if (c.includes("roti") || c.includes("indian")) return "roti";
-	if (c.includes("satay") || c.includes("grill")) return "satay";
-	const key = `${id ?? 0}-${name}`;
-	return ["nasi", "mee", "roti", "satay"][key.length % 4];
+function variantFor(cuisine: string): string {
+	const group = cuisineGroup(cuisine);
+	switch (group) {
+		case "Malay": return "nasi";
+		case "Indian": return "roti";
+		case "Chinese": return "mee";
+		case "Middle Eastern":
+		case "Western": return "grill";
+		case "Fast food": return "burger";
+		case "Cafe & Dessert": return "cake";
+		default: return "nasi";
+	}
 }
 
 export default function MapView({
