@@ -129,6 +129,22 @@ const GEOCODE_CACHE = {
 	"domino's pizza – taman equine": { lat: 2.996263, lng: 101.669511 },
 	"famicafe – familymart equine park": { lat: 2.994801, lng: 101.676748 },
 	"domino's pizza – putra permai": { lat: 2.996263, lng: 101.669511 },
+	// jakim-update-4 rows (Nominatim + Overpass verified)
+	"ai-cha – taman sri serdang": { lat: 3.0094661, lng: 101.7133675 },
+	"coolblog – big serdang": { lat: 3.0083329, lng: 101.7127027 },
+	"jom cha by farm fresh – upm serdang": { lat: 2.9918365, lng: 101.720677 },
+	"mcdonald's – sri serdang prima": { lat: 3.0086089, lng: 101.7146788 },
+	"mcdonald's – shell serdang raya dt": { lat: 3.0391736, lng: 101.7040652 },
+	"baker's cottage – sri serdang": { lat: 3.0086089, lng: 101.7146788 },
+	"tealive – upm serdang": { lat: 3.0094726, lng: 101.7135957 },
+	"marrybrown – sri serdang": { lat: 3.0074135, lng: 101.7129148 },
+	"subway – caltex serdang": { lat: 3.0473766, lng: 101.7040188 },
+	"pizza hut delivery – sri serdang": { lat: 3.0121899, lng: 101.7174729 },
+	"famicafe – familymart taman sri serdang": { lat: 3.0087924, lng: 101.7147123 },
+	"kfc – sri serdang": { lat: 3.00812, lng: 101.7135715 },
+	"domino's pizza – serdang perdana": { lat: 3.0316379, lng: 101.7085339 },
+	"secret recipe – serdang perdana": { lat: 3.0085298, lng: 101.7144915 },
+	"restoran thai ori – sri serdang": { lat: 3.0092946, lng: 101.7141614 },
 };
 
 // rows inside the AEON mall share its geocoded point
