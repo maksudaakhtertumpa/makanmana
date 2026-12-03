@@ -228,7 +228,9 @@ for (const row of rows) {
 		}
 	}
 
-	// 150 m brand dedupe: update an existing same-brand place instead of duplicating
+	// 150 m dedupe: two rows are the same place only if the name matches after
+	// removing the brand (e.g. both "The Mines"). Different outlet names
+	// (Putra Permai vs Taman Equine) stay separate even when close together.
 	let dedupeUpdated = null;
 	if (!existingByName) {
 		const nearby = JSON.parse(
@@ -240,13 +242,22 @@ for (const row of rows) {
 				])
 			)
 		)[0].results;
+		const outletOf = (n) =>
+			n
+				.toLowerCase()
+				.split("\u2013")
+				.pop()
+				.replace(/[^a-z0-9'& ]/g, " ")
+				.trim();
 		const brand = brandOf(place.name);
+		const outlet = outletOf(place.name);
 		for (const row of nearby) {
 			if (brandOf(row.name) !== brand) continue;
+			if (outletOf(row.name) !== outlet) continue;
 			const m = metres({ lat, lng }, { lat: row.lat, lng: row.lng });
 			if (m <= 150) {
 				dedupeUpdated = row;
-				console.log(`DEDUPE: "${place.name}" is within ${Math.round(m)} m of existing "${row.name}" -> updating it`);
+				console.log(`DEDUPE: "${place.name}" is within ${Math.round(m)} m of existing "${row.name}" (same brand AND outlet) -> updating it`);
 				break;
 			}
 		}
