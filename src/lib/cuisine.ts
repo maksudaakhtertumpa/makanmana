@@ -59,4 +59,17 @@ export function cuisineGroup(raw: string): CuisineGroup {
 	return RAW_TO_GROUP[first] ?? "Other";
 }
 
+// Soft background colour per group so cards differ at a glance.
+export const GROUP_BG: Record<CuisineGroup, string> = {
+	Malay: "#FFF6E3",
+	Chinese: "#FDF0EA",
+	Indian: "#F0F4FF",
+	Western: "#F4FBF0",
+	"Fast food": "#FFF1F0",
+	"Middle Eastern": "#F7F3FF",
+	"Japanese & Korean": "#F0FAF9",
+	"Cafe & Dessert": "#FFF0F6",
+	Other: "#F6F5F2",
+};
+
 export const ALL_GROUPS: readonly CuisineGroup[] = CUISINE_GROUPS;

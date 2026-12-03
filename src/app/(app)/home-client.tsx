@@ -8,20 +8,15 @@ import { PlaceRow, PopularCard, PlaceCardGrid } from "@/components/place-cards";
 import { priceLabel } from "@/lib/geo";
 import { Plate } from "@/components/plate";
 import { CUISINE_GROUPS, cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
+import { isOpenNow } from "@/lib/hours";
 
 type Filters = {
 	q: string;
 	group: CuisineGroup | "";
 	max_price: number;
 	open_now: boolean;
+	jakimOnly: boolean;
 };
-
-// verified (jakim, muslim_owned, pork_free) above unverified
-const verifiedRank = (s: string) => (s === "unverified" || s === "not_halal" ? 1 : 0);
-const byVerifiedThen = (cmp: (a: PlaceCard, b: PlaceCard) => number) => (
-	a: PlaceCard,
-	b: PlaceCard
-) => verifiedRank(a.halal_status) - verifiedRank(b.halal_status) || cmp(a, b);
 
 export function HomeClient({
 	places,
@@ -35,6 +30,7 @@ export function HomeClient({
 		group: "",
 		max_price: 0,
 		open_now: false,
+		jakimOnly: false,
 	});
 
 	const [searchOpen, setSearchOpen] = useState(false);
@@ -67,6 +63,8 @@ export function HomeClient({
 	const filtered = useMemo(() => {
 		return inGroup.filter((p) => {
 			if (filters.max_price && p.price_level > filters.max_price) return false;
+			if (filters.jakimOnly && p.halal_status !== "jakim") return false;
+			if (filters.open_now && !isOpenNow(p.opening_hours)) return false;
 			if (filters.q) {
 				const q = filters.q.trim().toLowerCase();
 				const inName = p.name.toLowerCase().includes(q);
@@ -79,24 +77,37 @@ export function HomeClient({
 		});
 	}, [inGroup, filters]);
 
+	// Popular: verified places only (jakim, muslim_owned, pork_free), top rated.
+	// Nearby: everything else by distance — so the two sections never repeat.
 	const popular = useMemo(
 		() =>
-			[...inGroup]
-				.sort(byVerifiedThen((a, b) => b.avg_rating - a.avg_rating))
+			inGroup
+				.filter((p) => p.halal_status === "jakim" || p.halal_status === "muslim_owned" || p.halal_status === "pork_free")
+				.sort((a, b) => b.avg_rating - a.avg_rating || a.distance_km - b.distance_km)
 				.slice(0, 6),
 		[inGroup]
 	);
 
 	const nearby = useMemo(
-		() => [...filtered].sort(byVerifiedThen((a, b) => a.distance_km - b.distance_km)).slice(0, 10),
-		[filtered]
+		() => {
+			const popularIds = new Set(popular.map((p) => p.id));
+			return [...filtered]
+				.filter((p) => !popularIds.has(p.id))
+				.sort((a, b) => a.distance_km - b.distance_km)
+				.slice(0, 10);
+		},
+		[filtered, popular]
 	);
 
 	return (
-		<div className="flex flex-col gap-5 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
-			<header className="flex flex-col gap-2 fade-up">
-				<p className="text-[12px] text-muted">Seri Kembangan, Selangor</p>
-				<h1 className="text-[26px] font-bold text-ink">Makan mana today?</h1>
+		<div className="flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
+			<header className="flex flex-col gap-3 fade-up">
+				<p className="text-[12px] font-medium text-muted">Seri Kembangan, Selangor</p>
+				<h1 className="text-[28px] leading-[1.2] font-bold tracking-tight text-ink">
+					Let&apos;s find
+					<br />
+					halal food <span className="text-accent-dark">nearby</span>
+				</h1>
 			</header>
 
 			<div className="flex gap-2 fade-up">
@@ -128,40 +139,54 @@ export function HomeClient({
 				</button>
 			</div>
 
-			{searchOpen && (
-				<div className="flex flex-wrap gap-2 fade-up">
-					{[1, 2, 3].map((lvl) => (
-						<button
-							key={lvl}
-							type="button"
-							onClick={() =>
-								setFilters({ ...filters, max_price: filters.max_price === lvl ? 0 : lvl })
-							}
-							aria-pressed={filters.max_price === lvl}
-							className={`h-11 px-4 rounded-chip text-[13px] font-medium ${
-								filters.max_price === lvl
-									? "bg-accent text-ink"
-									: "bg-surface border border-border text-ink"
-							}`}
-						>
-							{priceLabel(lvl)}
-						</button>
-					))}
-					<button
-						type="button"
-						onClick={() => setFilters({ ...filters, open_now: !filters.open_now })}
-						aria-pressed={filters.open_now}
-						className={`h-11 px-4 rounded-chip text-[13px] font-medium ${
-							filters.open_now ? "bg-accent text-ink" : "bg-surface border border-border text-ink"
-						}`}
-					>
-						Open now
-					</button>
-				</div>
-			)}
+			<div className="flex flex-wrap gap-2 fade-up">
+				<button
+					type="button"
+					onClick={() => setFilters({ ...filters, open_now: !filters.open_now })}
+					aria-pressed={filters.open_now}
+					className={`h-10 px-4 rounded-chip text-[13px] font-semibold ${
+						filters.open_now
+							? "bg-accent text-ink shadow-glow"
+							: "bg-accent-light text-ink"
+					}`}
+				>
+					Open now
+				</button>
+				<button
+					type="button"
+					onClick={() =>
+						setFilters({ ...filters, max_price: filters.max_price === 1 ? 0 : 1 })
+					}
+					aria-pressed={filters.max_price === 1}
+					className={`h-10 px-4 rounded-chip text-[13px] font-semibold ${
+						filters.max_price === 1
+							? "bg-accent text-ink shadow-glow"
+							: "bg-accent-light text-ink"
+					}`}
+				>
+					Under RM10
+				</button>
+				<button
+					type="button"
+					onClick={() =>
+						setFilters({
+							...filters,
+							jakimOnly: !filters.jakimOnly,
+						})
+					}
+					aria-pressed={filters.jakimOnly}
+					className={`h-10 px-4 rounded-chip text-[13px] font-semibold ${
+						filters.jakimOnly
+							? "bg-accent text-ink shadow-glow"
+							: "bg-accent-light text-ink"
+					}`}
+				>
+					JAKIM only
+				</button>
+			</div>
 
-			<section className="flex flex-col gap-3">
-				<h2 className="text-[17px] font-semibold text-ink">Cuisines</h2>
+			<section className="flex flex-col gap-4">
+				<h2 className="text-[18px] font-semibold text-ink">Cuisines</h2>
 				<div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
 					<Chip
 						active={filters.group === ""}
@@ -186,19 +211,19 @@ export function HomeClient({
 			</section>
 
 			{filters.q && (
-				<section className="flex flex-col gap-3">
+				<section className="flex flex-col gap-4">
 					<h2 className="text-[17px] font-semibold text-ink">
 						Search results ({filtered.length})
 					</h2>
-					<PlaceList places={nearby} />
+					<PlaceList places={filtered} />
 				</section>
 			)}
 
 			{!filters.q && (
 				<>
 					{popular.length > 0 && (
-						<section className="flex flex-col gap-3">
-							<h2 className="text-[17px] font-semibold text-ink">Popular near you</h2>
+						<section className="flex flex-col gap-4">
+							<h2 className="text-[18px] font-semibold text-ink">Popular near you</h2>
 							<div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
 								{popular.map((p) => (
 									<PopularCard key={p.id} place={p} />
@@ -207,8 +232,8 @@ export function HomeClient({
 						</section>
 					)}
 
-					<section className="flex flex-col gap-3">
-						<h2 className="text-[17px] font-semibold text-ink">Nearby</h2>
+					<section className="flex flex-col gap-4">
+						<h2 className="text-[18px] font-semibold text-ink">Nearby</h2>
 						<PlaceList places={nearby} />
 					</section>
 				</>

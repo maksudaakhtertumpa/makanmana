@@ -15,12 +15,15 @@ function variantForGroup(raw: string): Variant {
 		case "Chinese":
 			return "mee";
 		case "Middle Eastern":
-		case "Western":
 			return "grill";
+		case "Western":
+			return "burger";
 		case "Fast food":
 			return "burger";
 		case "Cafe & Dessert":
 			return "cake";
+		case "Japanese & Korean":
+			return "cup";
 		default:
 			return "nasi";
 	}

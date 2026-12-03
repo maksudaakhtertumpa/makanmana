@@ -119,7 +119,7 @@ export function Shell({
 	mapScreen?: boolean;
 }) {
 	return (
-		<div className={`min-h-screen flex flex-col ${mapScreen ? "" : "pb-[90px] md:pb-0"}`}>
+		<div className={`min-h-screen flex flex-col ${mapScreen ? "" : "pb-[130px] md:pb-0"}`}>
 			<TopBar userName={userName} />
 			{children}
 			{!hideNav && <BottomNav />}
