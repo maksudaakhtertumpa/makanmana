@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { PlaceCard } from "@/lib/places";
 import { PlaceRow, PopularCard, PlaceCardGrid } from "@/components/place-cards";
 import { priceLabel } from "@/lib/geo";
-import { Plate } from "@/components/plate";
+import { FoodIcon } from "@/components/food-icon";
 import { CUISINE_GROUPS, cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
 import { isOpenNow } from "@/lib/hours";
 
@@ -192,7 +192,7 @@ export function HomeClient({
 						active={filters.group === ""}
 						onClick={() => setFilters({ ...filters, group: "" })}
 					>
-						<Plate name="all" cuisine="" size={22} />
+						<FoodIcon name="all" cuisine="" size={16} />
 						All
 					</Chip>
 					{CUISINE_GROUPS.filter((g) => (groupCounts.get(g) ?? 0) > 0).map((g) => (
@@ -203,7 +203,7 @@ export function HomeClient({
 								setFilters({ ...filters, group: filters.group === g ? "" : g })
 							}
 						>
-							<Plate name={g} cuisine={g} size={22} />
+							<FoodIcon name={g} cuisine={g} size={16} />
 							{g}
 						</Chip>
 					))}

@@ -4,7 +4,7 @@ import { Flag, Heart, Share2, ChevronLeft, Clock, MapPin, UtensilsCrossed, Navig
 import { getPlace } from "@/lib/places";
 import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { HalalBadge, Rating } from "@/components/badges";
-import { Plate } from "@/components/plate";
+import { FoodIcon } from "@/components/food-icon";
 import { badge, sourceText } from "@/lib/halal";
 import { distanceKm, priceLabel, DIRECTION_LINKS, AREA_CENTRE } from "@/lib/geo";
 import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
@@ -99,8 +99,8 @@ export default async function PlacePage({
 
 			<main className="max-w-[1280px] w-full mx-auto px-5 md:px-[4%] -mt-12 flex flex-col gap-5 relative z-10">
 				{/* Big plate */}
-				<div className="w-[150px] h-[150px] mx-auto rounded-full overflow-hidden shadow-card ring-4 ring-surface spin-in bg-surface">
-					<Plate name={place.name} cuisine={place.cuisine} id={place.id} size={150} />
+				<div className="mx-auto spin-in">
+					<FoodIcon name={place.name} cuisine={place.cuisine} size={64} className="shadow-card ring-4 ring-surface" />
 				</div>
 
 				<div className="text-center">

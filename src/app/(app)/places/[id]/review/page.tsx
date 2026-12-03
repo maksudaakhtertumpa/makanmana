@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { getPlace } from "@/lib/places";
 import { getSessionUser, getDB } from "@/lib/server";
-import { Plate } from "@/components/plate";
+import { FoodIcon } from "@/components/food-icon";
 import { HalalBadge } from "@/components/badges";
 import { ReviewForm } from "./review-form";
 import { Background } from "@/components/background";
@@ -50,7 +50,7 @@ export default async function ReviewPage({
 
 				<div className="bg-surface rounded-card shadow-card p-4 flex items-center gap-3">
 					<div className="w-16 h-16 rounded-full overflow-hidden shadow-soft shrink-0">
-						<Plate name={place.name} cuisine={place.cuisine} id={place.id} size={64} />
+						<FoodIcon name={place.name} cuisine={place.cuisine} size={24} />
 					</div>
 					<div className="min-w-0">
 						<h2 className="text-[15px] font-semibold text-ink truncate">{place.name}</h2>

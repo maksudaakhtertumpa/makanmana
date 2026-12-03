@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { HalalBadge } from "@/components/badges";
-import { Plate } from "@/components/plate";
+import { FoodIcon } from "@/components/food-icon";
 import { priceLabel } from "@/lib/geo";
 
 export type ChatPlace = {
@@ -23,9 +23,7 @@ export function ChatPlaceCard({ place }: { place: ChatPlace }) {
 			href={`/places/${place.id}`}
 			className="bg-surface rounded-card shadow-card p-3 flex items-center gap-3 fade-up active:scale-[0.97] transition-transform"
 		>
-			<div className="w-14 h-14 rounded-full overflow-hidden shadow-soft shrink-0">
-				<Plate name={place.name} cuisine={place.cuisine} id={place.id} size={56} />
-			</div>
+			<FoodIcon name={place.name} cuisine={place.cuisine} size={20} className="shrink-0" />
 			<div className="min-w-0 flex-1">
 				<h3 className="text-[14px] font-semibold text-ink truncate">{place.name}</h3>
 				<p className="text-[11px] text-muted">
