@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, X, EyeOff, Eye, AlertTriangle } from "lucide-react";
 import { HalalBadge } from "@/components/badges";
 import { BackButton } from "@/components/back-button";
-import type { AdminPlace, AdminReport, AdminReview, AdminStats } from "./page";
+import type { AdminPlace, AdminReport, AdminReview, AdminDish, AdminStats } from "./page";
 
 const REASON_LABELS: Record<string, string> = {
 	halal_status: "Halal status is wrong",
@@ -19,14 +19,16 @@ export function AdminClient({
 	pendingPlaces,
 	pendingReports,
 	reviews,
+	pendingDishes,
 	stats,
 }: {
 	pendingPlaces: AdminPlace[];
 	pendingReports: AdminReport[];
 	reviews: AdminReview[];
+	pendingDishes: AdminDish[];
 	stats: AdminStats;
 }) {
-	const [tab, setTab] = useState<"places" | "reports" | "reviews">("places");
+	const [tab, setTab] = useState<"places" | "reports" | "reviews" | "dishes">("places");
 
 	async function call(path: string, body: Record<string, unknown>) {
 		await fetch(path, {
@@ -44,9 +46,10 @@ export function AdminClient({
 			</header>
 			<h1 className="text-[24px] font-bold text-ink">Admin queue</h1>
 
-			<div className="grid grid-cols-3 gap-3">
+			<div className="grid grid-cols-4 gap-3">
 				<Count n={pendingPlaces.length} label="New places" />
 				<Count n={pendingReports.length} label="Reports" />
+				<Count n={pendingDishes.length} label="Dishes" />
 				<Count n={reviews.filter((r) => r.hidden).length} label="Hidden reviews" />
 			</div>
 
@@ -67,6 +70,7 @@ export function AdminClient({
 						["places", "New places"],
 						["reports", "Reports"],
 						["reviews", "Reviews"],
+						["dishes", "Dishes"],
 					] as const
 				).map(([key, label]) => (
 					<button
@@ -207,6 +211,46 @@ export function AdminClient({
 								>
 									{r.hidden ? <Eye size={18} /> : <EyeOff size={18} />}
 								</button>
+							</div>
+						</div>
+					))}
+				</section>
+			)}
+
+			{tab === "dishes" && (
+				<section className="flex flex-col gap-3">
+					{pendingDishes.length === 0 && <Empty text="No dishes waiting." />}
+					{pendingDishes.map((d) => (
+						<div key={d.id} className="bg-surface rounded-card shadow-card p-4 flex flex-col gap-2 fade-up">
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<h2 className="text-[15px] font-semibold text-ink truncate">
+										{d.name}
+										{d.is_popular ? " · popular" : ""}
+									</h2>
+									<p className="text-[12px] text-muted truncate">
+										{d.place_name}
+										{d.price != null ? ` · RM ${d.price.toFixed(2)}` : " · no price"}
+									</p>
+								</div>
+								<div className="flex gap-2 shrink-0">
+									<button
+										type="button"
+										onClick={() => call("/api/admin/menu", { id: d.id, action: "approve" })}
+										aria-label={`Approve ${d.name}`}
+										className="w-11 h-11 rounded-full bg-jakim-bg text-jakim-fg flex items-center justify-center active:scale-[0.97] transition-transform"
+									>
+										<Check size={18} />
+									</button>
+									<button
+										type="button"
+										onClick={() => call("/api/admin/menu", { id: d.id, action: "reject" })}
+										aria-label={`Reject ${d.name}`}
+										className="w-11 h-11 rounded-full bg-nothalal-bg text-nothalal-fg flex items-center justify-center active:scale-[0.97] transition-transform"
+									>
+										<X size={18} />
+									</button>
+								</div>
 							</div>
 						</div>
 					))}

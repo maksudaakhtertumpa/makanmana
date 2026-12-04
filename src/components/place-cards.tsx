@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { HalalBadge, OpenNow, Rating } from "@/components/badges";
 import { FoodIcon } from "@/components/food-icon";
-import { priceLabel } from "@/lib/geo";
+import { priceLabel, priceText } from "@/lib/geo";
 import { cuisineGroup } from "@/lib/cuisine";
 import type { PlaceCard as PlaceCardType } from "@/lib/places";
 
@@ -20,10 +20,10 @@ export function PlaceCardGrid({ place }: { place: PlaceCardType }) {
 			</p>
 			<Rating value={place.avg_rating} count={place.review_count} className="mt-1" />
 			<HalalBadge status={place.halal_status} className="mt-2" />
-			{priceLabel(place.price_level) && (
+			{priceText(place) && (
 				<p className="text-[13px] text-ink font-bold mt-2">
 					<span className="text-[10px] text-accent-dark">RM</span>{" "}
-					{priceLabel(place.price_level).replace("RM ", "")}
+					{priceText(place).replace("RM ", "")}
 				</p>
 			)}
 			<OpenNow hours={place.opening_hours} className="mt-1" />
@@ -42,7 +42,7 @@ export function PlaceRow({ place }: { place: PlaceCardType }) {
 				<h3 className="text-[15px] font-bold text-ink truncate">{place.name}</h3>
 				<p className="text-[12px] text-muted mt-0.5 truncate">
 					{cuisineGroup(place.cuisine)} · {place.distance_km.toFixed(1)} km
-					{priceLabel(place.price_level) ? ` · ${priceLabel(place.price_level)}` : ""}
+					{priceText(place) ? ` · ${priceText(place)}` : ""}
 				</p>
 				<div className="mt-1.5 flex items-center gap-2 flex-wrap">
 					<HalalBadge status={place.halal_status} />

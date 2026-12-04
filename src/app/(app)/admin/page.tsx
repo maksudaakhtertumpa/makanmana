@@ -44,6 +44,17 @@ export default async function AdminPage() {
 			.all()
 	).results ?? [];
 
+	// T6: dishes waiting for approval (users submit as pending)
+	const pendingDishes = (
+		await db
+			.prepare(
+				`SELECT m.id, m.name, m.price, m.is_popular, m.place_id, p.name AS place_name
+				 FROM menu_items m JOIN places p ON p.id = m.place_id
+				 WHERE m.status = 'pending' ORDER BY m.created_at DESC`
+			)
+			.all()
+	).results ?? [];
+
 	const stats = await db
 		.prepare(
 			`SELECT
@@ -61,6 +72,7 @@ export default async function AdminPage() {
 			pendingPlaces={pendingPlaces as AdminPlace[]}
 			pendingReports={pendingReports as AdminReport[]}
 			reviews={reviews as AdminReview[]}
+			pendingDishes={pendingDishes as AdminDish[]}
 			stats={
 				stats ?? { searches: 0, asks: 0, place_views: 0, saves: 0, unique_users: 0 }
 			}
@@ -106,4 +118,13 @@ export type AdminReview = {
 	place_id: number;
 	place_name: string;
 	author: string;
+};
+
+export type AdminDish = {
+	id: number;
+	name: string;
+	price: number | null;
+	is_popular: number;
+	place_id: number;
+	place_name: string;
 };

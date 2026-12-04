@@ -22,13 +22,15 @@ export type Place = {
 	status_note: string | null;
 	checked_at: string | null;
 	cert_expiry: string | null;
+	price_min: number | null;
+	price_max: number | null;
 };
 
 export type PlaceCard = Place & { distance_km: number };
 
 const SELECT = `id, name, lat, lng, address, cuisine, price_level, opening_hours,
 	halal_status, cert_photo_url, photo_url, avg_rating, review_count, status, created_by, dishes,
-	status_source, status_note, checked_at, cert_expiry`;
+	status_source, status_note, checked_at, cert_expiry, price_min, price_max`;
 
 function withDistance(p: Place, from: { lat: number; lng: number }): PlaceCard {
 	return { ...p, distance_km: distanceKm(from.lat, from.lng, p.lat, p.lng) };

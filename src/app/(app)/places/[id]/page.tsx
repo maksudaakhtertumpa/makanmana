@@ -11,6 +11,7 @@ import { distanceKm, priceLabel, DIRECTION_LINKS, AREA_CENTRE } from "@/lib/geo"
 import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 import { PlaceActions } from "./place-actions";
 import { PlaceBottomBar, PlaceSidePanel } from "./place-bottom-bar";
+import { AddDishSheet } from "./add-dish-sheet";
 import { Background } from "@/components/background";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,18 @@ export default async function PlacePage({
 			.bind(placeId)
 			.first<{ c: number }>()
 	)?.c ?? 0;
+
+	// T6: live menu items (pending dishes wait for admin approval, O5: no seed)
+	const menu = (
+		await db
+			.prepare(
+				`SELECT id, name, price, is_popular FROM menu_items
+				 WHERE place_id = ? AND status = 'live'
+				 ORDER BY is_popular DESC, name`
+			)
+			.bind(placeId)
+			.all<{ id: number; name: string; price: number | null; is_popular: number }>()
+	).results ?? [];
 
 	const isFavourite = user
 		? !!(await db
@@ -185,6 +198,39 @@ export default async function PlacePage({
 								</p>
 							)}
 						</>
+					)}
+				</section>
+
+				{/* Menu / popular dishes (T6) */}
+				<section className="flex flex-col gap-3">
+					<div className="flex items-center justify-between gap-2">
+						<h3 className="text-[17px] font-semibold text-ink">Menu</h3>
+						<AddDishSheet placeId={place.id} loggedIn={!!user} />
+					</div>
+					{menu.length === 0 ? (
+						<div className="bg-surface rounded-card shadow-card p-5 text-center flex flex-col gap-3 items-center">
+							<p className="text-muted text-sm">No menu yet. Know what they serve?</p>
+						</div>
+					) : (
+						<div className="bg-surface rounded-card shadow-card divide-y divide-border">
+							{menu.map((m) => (
+								<div key={m.id} className="flex items-center justify-between gap-3 px-4 py-3">
+									<span className="text-[14px] text-ink font-medium min-w-0 truncate flex items-center gap-2">
+										{m.name}
+										{m.is_popular ? (
+											<span className="text-[10px] font-semibold bg-accent-light text-ink rounded-full px-2 py-0.5 shrink-0">
+												Popular
+											</span>
+										) : null}
+									</span>
+									{m.price != null && (
+										<span className="text-[13px] font-bold text-ink shrink-0">
+											<span className="text-[10px] text-accent-dark">RM</span> {m.price.toFixed(2)}
+										</span>
+									)}
+								</div>
+							))}
+						</div>
 					)}
 				</section>
 

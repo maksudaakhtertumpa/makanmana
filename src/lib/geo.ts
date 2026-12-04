@@ -33,6 +33,19 @@ export function priceLabel(level: number): string {
 	return ["", "RM 1–10", "RM 10–30", "RM 30+"][level] ?? "";
 }
 
+// Price text for cards (T6): prefer the live-menu range (RM 6–12 / RM 8),
+// fall back to the coarse level label, "" when unknown.
+export function priceText(
+	p: { price_min: number | null; price_max: number | null; price_level: number }
+): string {
+	if (p.price_min != null) {
+		return p.price_min === p.price_max
+			? `RM ${p.price_min}`
+			: `RM ${p.price_min}–${p.price_max}`;
+	}
+	return priceLabel(p.price_level);
+}
+
 export const DIRECTION_LINKS = {
 	google: (lat: number, lng: number) =>
 		`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
