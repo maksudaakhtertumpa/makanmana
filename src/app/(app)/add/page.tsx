@@ -16,7 +16,7 @@ export default async function AddPlacePage() {
 	return (
 		<div className="min-h-screen flex flex-col pb-[100px] md:pb-0">
 			<Background />
-			<main className="flex-1 py-5 px-5 md:px-[4%] max-w-[1280px] mx-auto w-full flex flex-col gap-5">
+			<main className="flex-1 py-5 px-5 md:px-[4%] max-w-[1040px] mx-auto w-full flex flex-col gap-5">
 				<header>
 					<Link
 						href="/profile"

@@ -64,7 +64,7 @@ export default async function ProfilePage() {
 				<div aria-hidden="true" className="absolute -right-8 -bottom-8 w-36 h-36 rounded-full bg-white/25" />
 			</header>
 
-			<main className="max-w-[1280px] mx-auto w-full px-5 md:px-[4%] -mt-12 flex flex-col gap-5 relative z-10">
+			<main className="max-w-[720px] mx-auto w-full px-5 md:px-8 -mt-12 flex flex-col gap-5 relative z-10">
 				<section className="bg-surface rounded-card shadow-card p-5 flex flex-col gap-3 fade-up">
 				<div className="flex items-center gap-4">
 					<div className="w-16 h-16 rounded-full bg-accent-light text-ink text-2xl font-bold flex items-center justify-center">
@@ -82,17 +82,17 @@ export default async function ProfilePage() {
 					<div className="bg-bg rounded-chip p-3 flex flex-col items-center gap-0.5">
 						<Star size={16} className="text-accent-dark" />
 						<span className="text-[13px] font-semibold text-ink">{counts?.reviews ?? 0}</span>
-						<span className="text-[10px] text-muted-2">reviews</span>
+						<span className="text-[10px] text-muted-2">Reviews</span>
 					</div>
 					<div className="bg-bg rounded-chip p-3 flex flex-col items-center gap-0.5">
 						<Plus size={16} className="text-accent-dark" />
 						<span className="text-[13px] font-semibold text-ink">{counts?.added ?? 0}</span>
-						<span className="text-[10px] text-muted-2">places added</span>
+						<span className="text-[10px] text-muted-2">Places added</span>
 					</div>
 					<div className="bg-bg rounded-chip p-3 flex flex-col items-center gap-0.5">
 						<Heart size={16} className="text-favourite" />
 						<span className="text-[13px] font-semibold text-ink">{counts?.saved ?? 0}</span>
-						<span className="text-[10px] text-muted-2">saved</span>
+						<span className="text-[10px] text-muted-2">Saved</span>
 					</div>
 				</div>
 				</section>

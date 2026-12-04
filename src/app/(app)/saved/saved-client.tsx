@@ -32,7 +32,7 @@ export function SavedClient({ places }: { places: (PlaceCard & { list_name: stri
 	}
 
 	return (
-		<main className="flex-1 py-5 px-5 md:px-[4%] max-w-[1280px] mx-auto w-full flex flex-col gap-5">
+		<main className="flex-1 py-5 px-5 md:px-[4%] max-w-[720px] mx-auto w-full flex flex-col gap-5">
 			<header className="flex items-center justify-between">
 				<h1 className="text-[24px] font-bold text-ink">Saved places</h1>
 				<button

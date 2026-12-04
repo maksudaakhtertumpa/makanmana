@@ -43,7 +43,7 @@ export default async function ReviewPage({
 					<ChevronLeft size={20} />
 				</Link>
 			</header>
-			<main className="max-w-[1280px] w-full mx-auto px-5 md:px-[4%] py-4 flex flex-col gap-5">
+			<main className="max-w-[640px] w-full mx-auto px-5 md:px-8 py-4 flex flex-col gap-5">
 				<h1 className="text-[24px] font-bold text-ink">
 					{existing ? "Edit your review" : "Write a review"}
 				</h1>
