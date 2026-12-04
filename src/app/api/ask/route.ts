@@ -135,10 +135,24 @@ export async function POST(req: Request) {
 	// price filter.
 	let pricesUnknown = false;
 	if (results.length === 0 && f.max_price) {
-		const anyMenu = all.some((p) => (p.dishes ?? "") !== "");
+		// prices are unknown (price_level 0 = unknown), not too high
+		const anyKnownPrice = all.some((p) => p.price_level > 0);
 		const relaxed: Filters = { ...f, max_price: null };
-		const relaxedResults = applyFilters(all, relaxed).slice(0, 5);
-		if (relaxedResults.length > 0 && !anyMenu) {
+		let relaxedResults = applyFilters(all, relaxed).slice(0, 5);
+		if (relaxedResults.length === 0 && f.dish) {
+			// menus are empty, so the dish can't match — relax it too
+			const noDish: Filters = { ...relaxed, dish: null };
+			relaxedResults = applyFilters(all, noDish).slice(0, 5);
+			if (relaxedResults.length === 0) {
+				relaxedResults = applyFilters(all, noDish, { includeUnverified: true }).slice(0, 5);
+				if (relaxedResults.length > 0) searchedUnverified = true;
+			}
+			if (relaxedResults.length > 0) {
+				pricesUnknown = true;
+				f = noDish;
+				results = relaxedResults;
+			}
+		} else if (relaxedResults.length > 0 && !anyKnownPrice) {
 			pricesUnknown = true;
 			f = relaxed;
 			results = relaxedResults;
