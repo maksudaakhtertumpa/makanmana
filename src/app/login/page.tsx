@@ -5,6 +5,7 @@ import { FloatingPlates } from "./floating-plates";
 import { Background } from "@/components/background";
 import { BackButton } from "@/components/back-button";
 import { LogoMark } from "@/components/logo";
+import { LoginNote } from "./login-note";
 
 export const metadata = { title: "Log in · MakanMana" };
 
@@ -18,6 +19,9 @@ export default function LoginPage() {
 				<BackButton />
 			</div>
 			<div className="px-5 py-6 max-w-md mx-auto w-full flex-1 flex flex-col gap-4">
+				<Suspense fallback={null}>
+					<LoginNote />
+				</Suspense>
 				<header className="bg-surface rounded-[32px] shadow-card relative overflow-hidden">
 					<FloatingPlates />
 					<div className="relative z-10 flex flex-col items-center gap-1.5 px-6 pt-8 pb-5">
