@@ -1,7 +1,16 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-	/* config options here */
+	// R2-8: /favicon.ico -> the bowl favicon (browsers request it by default)
+	async redirects() {
+		return [
+			{
+				source: "/favicon.ico",
+				destination: "/favicon.svg",
+				permanent: false,
+			},
+		];
+	},
 };
 
 export default nextConfig;

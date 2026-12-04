@@ -20,8 +20,11 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
 	const { id } = await params;
-	const place = await getPlace(parseInt(id, 10));
-	return { title: place ? `${place.name} · MakanMana` : "Place not found · MakanMana" };
+	const placeId = parseInt(id, 10);
+	const place = Number.isNaN(placeId) ? null : await getPlace(placeId);
+	// R2-8: abort here, before the first shell flush, so the response is a real 404
+	if (!place) notFound();
+	return { title: `${place.name} · MakanMana` };
 }
 
 export default async function PlacePage({

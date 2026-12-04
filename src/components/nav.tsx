@@ -3,9 +3,11 @@
 
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Home, MapPin, MessageCircle, Heart, User } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Home, MapPin, MessageCircle, Heart, User, LogOut } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 import { LocationPill } from "@/components/location-pill";
 import { LogoMark } from "@/components/logo";
 
@@ -54,6 +56,7 @@ export function BottomNav() {
 						key={href}
 						href={href}
 						aria-label={label}
+						aria-current={active ? "page" : undefined}
 						className={`flex flex-col items-center justify-center gap-0.5 w-16 h-16 ${
 							active ? "text-accent-dark" : "text-nav-inactive"
 						}`}
@@ -111,6 +114,56 @@ export function TopBar({ userName }: { userName?: string | null }) {
 				)}
 			</div>
 		</header>
+	);
+}
+
+// D7: avatar opens a menu (Profile, Saved, Log out)
+function AvatarMenu({ userName }: { userName: string }) {
+	const [open, setOpen] = useState(false);
+	const ref = useRef<HTMLDivElement>(null);
+	const router = useRouter();
+	useEffect(() => {
+		if (!open) return;
+		const close = (e: MouseEvent) => {
+			if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+		};
+		document.addEventListener("mousedown", close);
+		return () => document.removeEventListener("mousedown", close);
+	}, [open]);
+
+	async function logout() {
+		await authClient.signOut();
+		setOpen(false);
+		router.push("/");
+		router.refresh();
+	}
+
+	return (
+		<div className="relative" ref={ref}>
+			<button
+				type="button"
+				onClick={() => setOpen((o) => !o)}
+				aria-label="Account menu"
+				aria-expanded={open}
+				className="w-10 h-10 rounded-full bg-accent-light text-ink font-semibold flex items-center justify-center"
+			>
+				{userName.charAt(0).toUpperCase()}
+			</button>
+			{open && (
+				<div className="absolute right-0 top-12 bg-surface rounded-card shadow-card border border-border p-2 w-44 z-50 flex flex-col">
+					<p className="px-3 py-2 text-[12px] text-muted truncate">{userName}</p>
+					<Link href="/profile" onClick={() => setOpen(false)} className="h-11 px-3 rounded-btn text-sm font-medium text-ink flex items-center gap-2 hover:bg-bg">
+						<User size={15} /> Profile
+					</Link>
+					<Link href="/saved" onClick={() => setOpen(false)} className="h-11 px-3 rounded-btn text-sm font-medium text-ink flex items-center gap-2 hover:bg-bg">
+						<Heart size={15} /> Saved places
+					</Link>
+					<button type="button" onClick={logout} className="h-11 px-3 rounded-btn text-sm font-medium text-ink flex items-center gap-2 hover:bg-bg text-left">
+						<LogOut size={15} /> Log out
+					</button>
+				</div>
+			)}
+		</div>
 	);
 }
 
