@@ -157,43 +157,49 @@ export function HomeClient({
 
 	return (
 		<div className="md:grid md:grid-cols-[1fr_360px] md:gap-8 flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
-			<header className="flex flex-col gap-3 fade-up">
-				{/* laptop hero card */}
-				<div className="hidden md:flex bg-accent rounded-card shadow-glow p-6 items-center justify-between gap-4">
-					<div>
-						<h1 className="text-[26px] font-bold text-ink leading-tight">
-							Let&apos;s find halal food <span className="text-ink/70">nearby</span>
-						</h1>
-						<p className="text-[13px] text-ink/80 mt-1">
-							Every place shows why it&apos;s halal. Ask in plain words.
-						</p>
-					</div>
-					<Link
-						href="/ask"
-						className="h-12 px-5 rounded-btn bg-ink text-white text-sm font-semibold flex items-center gap-2 shrink-0 active:scale-[0.97] transition-transform"
-					>
-						<Sparkles size={16} /> Ask MakanMana AI
-					</Link>
-				</div>
-				<LocationPill />
-				{tooFar && (
-					<div className="bg-accent-light rounded-card p-3 text-[12px] text-ink flex items-center justify-between gap-2">
-						<span>MakanMana covers Seri Kembangan for now</span>
-						<button
-							type="button"
-							onClick={resetToDefault}
-							className="h-8 px-3 rounded-chip bg-accent text-ink text-[12px] font-semibold shrink-0"
+			{/* LEFT column (full width on phone): hero → search → quick filters
+			    → Cuisines → Popular → Nearby → Show more → unverified switch.
+			    On laptop the location pill lives in the top bar, not here. */}
+			<div className="flex flex-col gap-6 min-w-0">
+				<header className="flex flex-col gap-3 fade-up">
+					{/* laptop hero card (Web.dc.html); on phone it becomes the plain heading */}
+					<div className="hidden md:flex bg-accent rounded-card shadow-glow p-6 items-center justify-between gap-4">
+						<div>
+							<h1 className="text-[26px] font-bold text-ink leading-tight">
+								Let&apos;s find halal food <span className="text-ink/70">nearby</span>
+							</h1>
+							<p className="text-[13px] text-ink/80 mt-1">
+								Every place shows why it&apos;s halal. Ask in plain words.
+							</p>
+						</div>
+						<Link
+							href="/ask"
+							className="h-12 px-5 rounded-btn bg-ink text-white text-sm font-semibold flex items-center gap-2 shrink-0 active:scale-[0.97] transition-transform"
 						>
-							Show Seri Kembangan
-						</button>
+							<Sparkles size={16} /> Ask MakanMana AI
+						</Link>
 					</div>
-				)}
-				<h1 className="text-[28px] leading-[1.2] font-bold tracking-tight text-ink">
-					Let&apos;s find
-					<br />
-					halal food <span className="text-accent-dark">nearby</span>
-				</h1>
-			</header>
+					<div className="md:hidden flex items-center justify-between">
+						<LocationPill />
+					</div>
+					{tooFar && (
+						<div className="bg-accent-light rounded-card p-3 text-[12px] text-ink flex items-center justify-between gap-2">
+							<span>MakanMana covers Seri Kembangan for now</span>
+							<button
+								type="button"
+								onClick={resetToDefault}
+								className="h-8 px-3 rounded-chip bg-accent text-ink text-[12px] font-semibold shrink-0"
+							>
+								Show Seri Kembangan
+							</button>
+						</div>
+					)}
+					<h1 className="md:hidden text-[28px] leading-[1.2] font-bold tracking-tight text-ink">
+						Let&apos;s find
+						<br />
+						halal food <span className="text-accent-dark">nearby</span>
+					</h1>
+				</header>
 
 			<div className="flex gap-2 fade-up">
 				<div className="flex-1 flex items-center gap-2 bg-surface rounded-[16px] shadow-soft h-[52px] px-4">
@@ -293,7 +299,7 @@ export function HomeClient({
 
 			<section className="flex flex-col gap-4">
 				<h2 className="text-[18px] font-semibold text-ink">Cuisines</h2>
-				<div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+				<div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
 					<Chip
 						active={filters.group === ""}
 						onClick={() => setFilters({ ...filters, group: "" })}
@@ -330,8 +336,14 @@ export function HomeClient({
 					{popular.length > 0 && (
 						<section className="flex flex-col gap-4">
 							<h2 className="text-[18px] font-semibold text-ink">Popular near you</h2>
-							<div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+							{/* phone: horizontal scroll; laptop: 4-column grid (Web.dc.html) */}
+							<div className="md:hidden flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-1 px-1">
 								{popular.map((p) => (
+									<PopularCard key={p.id} place={p} />
+								))}
+							</div>
+							<div className="hidden md:grid grid-cols-4 gap-4">
+								{popular.slice(0, 4).map((p) => (
 									<PopularCard key={p.id} place={p} />
 								))}
 							</div>
@@ -343,15 +355,6 @@ export function HomeClient({
 							<h2 className="text-[18px] font-semibold text-ink">
 								Nearby · {nearbyAll.length} place{nearbyAll.length === 1 ? "" : "s"}
 							</h2>
-							<label className="flex items-center gap-2 text-[12px] font-medium text-muted cursor-pointer">
-								<input
-									type="checkbox"
-									checked={showUnverified}
-									onChange={(e) => toggleUnverified(e.target.checked)}
-									className="accent-[#E0A800]"
-								/>
-								Show unverified places
-							</label>
 						</div>
 						{!showUnverified && (
 							<p className="text-[12px] text-muted">
@@ -368,13 +371,23 @@ export function HomeClient({
 								Show more ({nearbyAll.length - showCount} left)
 							</button>
 						)}
+						<label className="flex items-center gap-2 text-[13px] font-medium text-muted cursor-pointer">
+							<input
+								type="checkbox"
+								checked={showUnverified}
+								onChange={(e) => toggleUnverified(e.target.checked)}
+								className="accent-[#E0A800]"
+							/>
+							Show unverified places
+						</label>
 						<div className="md:hidden">
 							<HalalLegend collapsible />
 						</div>
 					</section>
 				</>
 			)}
-			{/* laptop sticky right column */}
+			</div>
+			{/* RIGHT column (laptop): small map + Open full map + halal legend, sticky */}
 			<aside className="hidden md:flex flex-col gap-4 sticky top-20 self-start">
 				<Link
 					href="/map"
@@ -416,7 +429,7 @@ function PlaceList({
 					<PlaceRow key={p.id} place={p} />
 				))}
 			</div>
-			<div className="hidden md:grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+			<div className="hidden md:grid grid-cols-3 gap-4">
 				{places.map((p) => (
 					<PlaceCardGrid key={p.id} place={p} />
 				))}

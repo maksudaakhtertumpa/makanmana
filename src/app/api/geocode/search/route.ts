@@ -35,6 +35,9 @@ export async function GET(req: Request) {
 			format: "json",
 			limit: "5",
 			countrycodes: "my",
+			// only places around Seri Kembangan (lon1,lat1,lon2,lat2)
+			viewbox: "101.62,3.10,101.82,2.95",
+			bounded: "1",
 		});
 	const res = await fetch(nomUrl, {
 		headers: { "User-Agent": "MakanMana/1.0 (hackathon; contact: <NOREPLY>@users.noreply.github.com)" },

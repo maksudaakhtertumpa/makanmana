@@ -13,7 +13,7 @@ export function PlaceCardGrid({ place }: { place: PlaceCardType }) {
 			className="block bg-surface rounded-card shadow-card p-6 pt-3 flex flex-col items-center text-center fade-up active:scale-[0.97] transition-transform"
 		>
 			<FoodIcon name={place.name} cuisine={place.cuisine} size={28} className="-mt-2 mb-2" />
-			<h3 className="text-[15px] font-bold text-ink leading-tight break-words">{place.name}</h3>
+			<h3 className="text-[15px] font-bold text-ink leading-tight break-words line-clamp-2">{place.name}</h3>
 			<p className="text-[12px] text-muted mt-0.5">
 				{place.cuisine ? `${cuisineGroup(place.cuisine)} · ` : ""}
 				{place.distance_km.toFixed(1)} km

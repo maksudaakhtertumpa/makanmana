@@ -66,7 +66,7 @@ export function SavedClient({ places }: { places: (PlaceCard & { list_name: stri
 				</form>
 			)}
 
-			<div className="flex gap-2 overflow-x-auto pb-1">
+			<div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
 				{lists.map((l) => (
 					<button
 						key={l}

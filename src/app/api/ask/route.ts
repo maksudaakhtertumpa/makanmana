@@ -23,7 +23,7 @@ intent is one of "search", "follow_up", "off_topic", "greeting", "clarify".
 Rules: murah/cheap/budget -> max_price 10 unless a number is given. "buka sekarang"/"open now"/"now" -> open_now true.
 "dekat"/"near me"/"nearby" -> radius_km 3; default radius_km 5. "JAKIM" -> halal_min "jakim"; default "any".
 Supper/late night -> needs ["late"]. "the first/second one" -> ref_index 0/1.
-For follow-ups, start from LAST_FILTERS and change only what the user changed. If the question is not about food/places -> intent "off_topic".
+For follow-ups, start from LAST_FILTERS and change only what the user changed. A bare number or "RM<number>" (e.g. "20") is a new max_price. "near me"/"open now"/"jakim" alone each update only that one field. If the question is not about food/places -> intent "off_topic".
 If it is too vague to search (e.g. "hungry") -> intent "clarify" and a short clarify_question. No markdown, no commentary.`;
 
 const ANSWER = `You are MakanMana's friendly halal food helper. Use ONLY the places in <places>. Never mention any place, dish, price, opening hour or halal status that is not in <places>. Reply in the user's language (English or Malay), 1-3 short sentences. For each pick give a short reason: halal level, distance, the matching dish and price if given, open status. If something is unknown, say so. If <places> is empty, say nothing matched and suggest ONE change (wider area, any halal status, or no price limit).`;
@@ -114,8 +114,35 @@ export async function POST(req: Request) {
 
 	// Step 2: search our places with the filters
 	const all = await listPlaces({ lat, lng, limit: 500 });
-	const scored = applyFilters(all, f);
-	const results = scored.slice(0, 5);
+	const verified = applyFilters(all, f);
+	let results = verified.slice(0, 5);
+	let extraNote: string | null = null;
+
+	// No verified match -> also search unverified places, clearly flagged.
+	let searchedUnverified = false;
+	if (results.length === 0) {
+		searchedUnverified = true;
+		results = applyFilters(all, f, { includeUnverified: true }).slice(0, 5);
+	}
+
+	// Still nothing within the radius -> widen to 15 km and say so
+	// (only when widening actually finds something).
+	let widened = false;
+	if (results.length === 0 && f.radius_km && f.radius_km < 15) {
+		const origRadius = f.radius_km;
+		const wide: Filters = { ...f, radius_km: 15 };
+		let wideResults = applyFilters(all, wide).slice(0, 5);
+		if (wideResults.length === 0) {
+			wideResults = applyFilters(all, wide, { includeUnverified: true }).slice(0, 5);
+			if (wideResults.length > 0) searchedUnverified = true;
+		}
+		if (wideResults.length > 0) {
+			widened = true;
+			results = wideResults;
+			extraNote = `Nothing within ${origRadius} km, so I widened the search to 15 km.`;
+		}
+	}
+
 	const places: AskPlace[] = results.map((p) => ({
 		id: p.id,
 		name: p.name,
@@ -143,8 +170,16 @@ export async function POST(req: Request) {
 	if (!reply) {
 		reply = places.length ? templateReply(places, f) : noMatchReply(f);
 	}
+	const unverifiedOnly = places.some(
+		(p) => p.halal_status === "unverified" || p.halal_status === "not_halal"
+	);
+	const parts = [reply];
+	if (extraNote) parts.push(extraNote);
+	if (searchedUnverified && unverifiedOnly && places.length > 0) {
+		parts.push("These places are not halal-checked yet. Please confirm before eating.");
+	}
 
-	return NextResponse.json({ reply, places, filters: f, mode });
+	return NextResponse.json({ reply: parts.filter(Boolean).join(" "), places, filters: f, mode });
 }
 
 // ---- ILMU call (only provider, O6) ----
@@ -230,9 +265,13 @@ function sanitiseFilters(parsed: Partial<Filters>): Filters {
 
 function applyFilters(
 	places: Awaited<ReturnType<typeof listPlaces>>,
-	f: Filters
+	f: Filters,
+	opts: { includeUnverified?: boolean } = {}
 ): Awaited<ReturnType<typeof listPlaces>> {
 	let out = places.filter((p) => {
+		// Default: verified places only (jakim / muslim_owned / pork_free).
+		if (!opts.includeUnverified && !["jakim", "muslim_owned", "pork_free"].includes(p.halal_status))
+			return false;
 		if (f.halal_min === "jakim" && p.halal_status !== "jakim") return false;
 		if (f.halal_min === "muslim_owned" && !["jakim", "muslim_owned", "pork_free"].includes(p.halal_status))
 			return false;
@@ -262,9 +301,7 @@ function applyFilters(
 
 function templateReply(places: AskPlace[], f: Filters | null): string {
 	const names = places.slice(0, 3).map((p) => p.name).join(", ");
-	const unverifiedOnly = places.every((p) => p.halal_status === "unverified" || p.halal_status === "not_halal");
-	const suffix = unverifiedOnly ? " These places are not halal-checked yet." : "";
-	return `You could try ${names}.${suffix}`;
+	return `You could try ${names}.`;
 }
 
 function noMatchReply(f: Filters | null): string {

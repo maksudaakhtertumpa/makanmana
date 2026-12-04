@@ -60,6 +60,54 @@ export function basicParse(q: string, last: Filters | null): Filters {
 		clarify_question: null,
 	};
 
+		// Follow-up on the last search: a bare number ("20", "RM20") is a new
+		// max price; "near me" / "open now" / "jakim" alone just tweak it.
+		const trimmed = n.trim();
+		if (last && (last.dish || last.cuisine || last.max_price)) {
+			const num = trimmed.match(/^(?:rm\s?)?(\d+)$/);
+		if (num) {
+			f.intent = "follow_up";
+			f.dish = last.dish;
+			f.cuisine = last.cuisine;
+			f.max_price = parseInt(num[1], 10);
+			f.open_now = last.open_now;
+			f.radius_km = last.radius_km;
+			f.needs = last.needs;
+			return f;
+		}
+		if (/^(near me|dekat sini|nearby)$/.test(trimmed)) {
+			f.intent = "follow_up";
+			f.dish = last.dish;
+			f.cuisine = last.cuisine;
+			f.max_price = last.max_price;
+			f.open_now = last.open_now;
+			f.radius_km = 3;
+			f.needs = last.needs;
+			return f;
+		}
+		if (/^(open now|buka sekarang)$/.test(trimmed)) {
+			f.intent = "follow_up";
+			f.dish = last.dish;
+			f.cuisine = last.cuisine;
+			f.max_price = last.max_price;
+			f.open_now = true;
+			f.radius_km = last.radius_km;
+			f.needs = last.needs;
+			return f;
+		}
+		if (/^(jakim|jakim only|jakim sahaja)$/.test(trimmed)) {
+			f.intent = "follow_up";
+			f.dish = last.dish;
+			f.cuisine = last.cuisine;
+			f.max_price = last.max_price;
+			f.open_now = last.open_now;
+			f.halal_min = "jakim";
+			f.radius_km = last.radius_km;
+			f.needs = last.needs;
+			return f;
+		}
+	}
+
 	const dish = n.match(DISH_WORDS);
 	if (dish) f.dish = dish[0];
 	const cuisine = n.match(CUISINE_WORDS);
@@ -71,7 +119,7 @@ export function basicParse(q: string, last: Filters | null): Filters {
 	if (/jakim/.test(n)) f.halal_min = "jakim";
 	if (/dekat|near me|nearby|sini/.test(n)) f.radius_km = 3;
 	if (/supper|late night|malam/.test(n)) f.needs = ["late"];
-	if (!dish && !cuisine && !/murah|cheap|jakim|open|buka|dekat|near|supper|malam|food|makan|hungry/.test(n)) {
+	if (!dish && !cuisine && !f.max_price && !/murah|cheap|jakim|open|buka|dekat|near|supper|malam|food|makan|hungry/.test(n)) {
 		f.intent = "off_topic";
 	}
 	if (/^hai|^hi$|hello|salam|assalam/.test(n.trim())) f.intent = "greeting";
