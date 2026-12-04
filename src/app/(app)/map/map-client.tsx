@@ -2,12 +2,15 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MapPin, Navigation, Footprints, Car, ArrowUp, X } from "lucide-react";
 import { useGeo } from "@/hooks/use-geo";
 import type { PlaceCard } from "@/lib/places";
 import { HalalBadge } from "@/components/badges";
-import { walkMinutes, driveMinutes, DIRECTION_LINKS } from "@/lib/geo";
-import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
+import { FoodIcon } from "@/components/food-icon";
+import { walkMinutes, driveMinutes, distanceKm, DIRECTION_LINKS } from "@/lib/geo";
+import { cuisineGroup } from "@/lib/cuisine";
+import { formatHours, isOpenNow } from "@/lib/hours";
 
 // Leaflet needs window; load the map itself lazily.
 const MapView = dynamic(() => import("@/components/map-view"), {
@@ -20,9 +23,24 @@ const MapView = dynamic(() => import("@/components/map-view"), {
 });
 
 export function MapClient({ places }: { places: PlaceCard[] }) {
+	const router = useRouter();
+	const sp = useSearchParams();
 	const { coords, locate, locating } = useGeo();
 	const [selected, setSelected] = useState<PlaceCard | null>(null);
 	const [route, setRoute] = useState<{ lat: number; lng: number } | null>(null);
+
+	const focusId = sp.get("place") ? Number(sp.get("place")) : null;
+	const idsParam = sp.get("ids")?.split(",").map(Number).filter(Boolean) ?? [];
+
+	// focus place: from the URL on load (and when it changes), select it
+	useEffect(() => {
+		if (focusId == null) return;
+		const p = places.find((x) => x.id === focusId);
+		if (p) setSelected(p);
+	}, [focusId, places]);
+
+	// multi-place fit: nothing to select, MapView fits bounds via ids prop
+	// (pass idsParam through; effect above handles only the single-place case)
 
 	const centre = useMemo(
 		() => ({
@@ -32,10 +50,22 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 		[coords, places]
 	);
 
-	const onPinClick = useCallback((id: number) => {
-		const p = places.find((x) => x.id === id);
-		if (p) setSelected(p);
-	}, [places]);
+	const onPinClick = useCallback(
+		(id: number) => {
+			const p = places.find((x) => x.id === id);
+			if (p) {
+				setSelected(p);
+				router.replace(`/map?place=${id}`, { scroll: false });
+			}
+		},
+		[places, router]
+	);
+
+	const closeSheet = useCallback(() => {
+		setSelected(null);
+		setRoute(null);
+		router.replace("/map", { scroll: false });
+	}, [router]);
 
 	return (
 		<div className="fixed inset-0 top-0 bottom-[78px] md:static md:inset-auto md:bottom-auto md:z-auto md:h-[calc(100vh-4rem)] flex flex-col">
@@ -45,7 +75,9 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 					centre={centre}
 					userCoords={coords}
 					selectedId={selected?.id ?? null}
-					route={route}
+					focusId={focusId}
+					focusIds={idsParam}
+					route={route ?? (selected && coords ? { lat: selected.lat, lng: selected.lng } : null)}
 					onPinClick={onPinClick}
 				/>
 				<div className="absolute top-4 right-4 flex flex-col gap-2 z-[1000]">
@@ -68,10 +100,7 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 						from={coords ?? centre}
 						routing={!!route}
 						onRoute={() => setRoute({ lat: selected.lat, lng: selected.lng })}
-						onClose={() => {
-							setSelected(null);
-							setRoute(null);
-						}}
+						onClose={closeSheet}
 					/>
 				)}
 			</div>
@@ -92,11 +121,15 @@ function BottomSheet({
 	onRoute: () => void;
 	onClose: () => void;
 }) {
-	const km = Math.round(
-		(Math.hypot(place.lat - from.lat, place.lng - from.lng) * 111) * 10
-	) / 10;
+	const km = distanceKm(from.lat, from.lng, place.lat, place.lng);
+	const openLabel = isOpenNow(place.opening_hours)
+		? "Open now"
+		: place.opening_hours
+			? `Open ${formatHours(place.opening_hours)}`
+			: null;
+	const meta = [cuisineGroup(place.cuisine), openLabel].filter(Boolean).join(" · ");
 	return (
-		<div className="absolute bottom-24 md:bottom-6 inset-x-3 md:inset-x-6 z-[1000] bg-surface rounded-t-[30px] rounded-b-card md:rounded-[30px] shadow-card p-4 flex flex-col gap-3 fade-up">
+		<div className="absolute bottom-24 md:bottom-4 md:right-4 md:left-auto inset-x-3 md:inset-x-auto md:w-[380px] z-[1000] bg-surface rounded-t-[30px] rounded-b-card md:rounded-card shadow-card p-4 flex flex-col gap-3 fade-up max-h-[46%] md:max-h-none overflow-y-auto">
 			<button
 				type="button"
 				onClick={onClose}
@@ -106,18 +139,29 @@ function BottomSheet({
 				<X size={18} />
 			</button>
 			<div className="w-10 h-1.5 rounded-full bg-border mx-auto md:hidden" aria-hidden="true" />
-			<div>
-				<h2 className="text-[17px] font-semibold text-ink pr-8">{place.name}</h2>
-				<p className="text-[12px] text-muted mt-0.5">
-					{place.cuisine} · {formatHours(place.opening_hours) || HOURS_UNKNOWN}
-				</p>
-				<HalalBadge status={place.halal_status} className="mt-1.5" />
+			<div className="flex items-start gap-3 pr-8">
+				<FoodIcon name={place.name} cuisine={place.cuisine} size={24} className="shrink-0" />
+				<div className="min-w-0">
+					<h2 className="text-[17px] font-semibold text-ink truncate">{place.name}</h2>
+					<p className="text-[12px] text-muted mt-0.5">{meta}</p>
+					{place.address && (
+						<p className="text-[11px] text-muted-2 truncate">{place.address}</p>
+					)}
+					<HalalBadge status={place.halal_status} className="mt-1.5" />
+					{place.halal_status === "unverified" && (
+						<p className="text-[11px] text-muted mt-1">
+							Not checked yet. Please confirm before eating.
+						</p>
+					)}
+				</div>
 			</div>
-			<div className="grid grid-cols-3 gap-2">
-				<Stat icon={<Footprints size={16} />} label={`${walkMinutes(km)} min`} sub="walk (est.)" />
-				<Stat icon={<Car size={16} />} label={`${driveMinutes(km)} min`} sub="drive (est.)" />
-				<Stat icon={<Navigation size={16} />} label={`${km.toFixed(1)} km`} sub="distance" />
-			</div>
+			{km > 0 && (
+				<div className="grid grid-cols-3 gap-2">
+					<Stat icon={<Footprints size={16} />} label={`${walkMinutes(km)} min`} sub="walk (est.)" />
+					<Stat icon={<Car size={16} />} label={`${driveMinutes(km)} min`} sub="drive (est.)" />
+					<Stat icon={<Navigation size={16} />} label={`${km.toFixed(1)} km`} sub="distance" />
+				</div>
+			)}
 			{!routing && (
 				<button
 					type="button"
@@ -127,14 +171,14 @@ function BottomSheet({
 					<ArrowUp size={16} /> Show route
 				</button>
 			)}
-			<div className="grid grid-cols-3 gap-2">
+			<div className="grid grid-cols-2 gap-2">
 				<a
 					href={DIRECTION_LINKS.google(place.lat, place.lng)}
 					target="_blank"
 					rel="noopener noreferrer"
 					className="h-11 rounded-btn bg-accent text-ink text-[13px] font-semibold flex items-center justify-center shadow-glow active:scale-[0.97] transition-transform"
 				>
-					Google
+					Google Maps
 				</a>
 				<a
 					href={DIRECTION_LINKS.waze(place.lat, place.lng)}
@@ -143,14 +187,6 @@ function BottomSheet({
 					className="h-11 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
 				>
 					Waze
-				</a>
-				<a
-					href={DIRECTION_LINKS.grab()}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="h-11 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
-				>
-					Grab
 				</a>
 			</div>
 			<a

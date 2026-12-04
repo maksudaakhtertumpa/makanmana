@@ -94,6 +94,8 @@ export default function MapView({
 	centre,
 	userCoords,
 	selectedId,
+	focusId,
+	focusIds,
 	route,
 	onPinClick,
 }: {
@@ -101,6 +103,8 @@ export default function MapView({
 	centre: { lat: number; lng: number };
 	userCoords: { lat: number; lng: number } | null;
 	selectedId: number | null;
+	focusId: number | null;
+	focusIds: number[];
 	route: { lat: number; lng: number } | null;
 	onPinClick: (id: number) => void;
 }) {
@@ -220,6 +224,33 @@ export default function MapView({
 		const p = places.find((x) => x.id === selectedId);
 		if (p) map.panTo([p.lat, p.lng], { animate: true });
 	}, [selectedId, places]);
+
+	// focus from URL: fly to the place at zoom 17, offset so the sheet
+	// does not cover the pin (phone only). Runs after pins are drawn.
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map || focusId == null) return;
+		const p = places.find((x) => x.id === focusId);
+		if (!p) return;
+		const sheetH = typeof window !== "undefined" && window.innerWidth < 640 ? 300 : 0;
+		const target = map.project([p.lat, p.lng], 17).add([0, sheetH / 2]);
+		map.flyTo(map.unproject(target, 17), 17, { duration: 0.6 });
+	}, [focusId, places]);
+
+	// multi-place focus: fit bounds to the ids, pad a little
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map || focusIds.length === 0) return;
+		const pts = places
+			.filter((p) => focusIds.includes(p.id))
+			.map((p) => [p.lat, p.lng] as [number, number]);
+		if (pts.length === 0) return;
+		if (pts.length === 1) {
+			map.setView(pts[0], 16);
+		} else {
+			map.fitBounds(L.latLngBounds(pts).pad(0.25));
+		}
+	}, [focusIds, places]);
 
 	return (
 		<div
