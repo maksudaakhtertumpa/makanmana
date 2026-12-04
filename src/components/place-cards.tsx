@@ -39,8 +39,8 @@ export function PlaceRow({ place }: { place: PlaceCardType }) {
 		>
 			<FoodIcon name={place.name} cuisine={place.cuisine} size={28} className="shrink-0" />
 			<div className="min-w-0 flex-1">
-				<h3 className="text-[15px] font-bold text-ink truncate">{place.name}</h3>
-				<p className="text-[12px] text-muted mt-0.5 truncate">
+				<h3 className="text-[15px] font-bold text-ink line-clamp-2">{place.name}</h3>
+				<p className="text-[12px] text-muted mt-0.5 line-clamp-2">
 					{placeCuisineGroup(place.name, place.cuisine)}
 					{place.distance_km <= 30 ? ` · ${place.distance_km.toFixed(1)} km` : ""}
 					{priceText(place) ? ` · ${priceText(place)}` : ""}

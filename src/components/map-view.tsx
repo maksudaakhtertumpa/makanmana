@@ -3,6 +3,9 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import "leaflet.markercluster";
+import "leaflet.markercluster/dist/MarkerCluster.css";
+import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import type { PlaceCard } from "@/lib/places";
 import { badge } from "@/lib/halal";
 import { cuisineGroup } from "@/lib/cuisine";
@@ -17,7 +20,7 @@ function pinIcon(place: PlaceCard, selected: boolean): L.DivIcon {
 	const border = selected ? "#E0A800" : (badge(place.halal_status).pin ?? "#FFFFFF");
 	return L.divIcon({
 		className: "",
-		html: `<div class="${selected ? "pin-bob" : ""}" style="width:${size}px;height:${size}px;border-radius:9999px;background:#fff;border:3px solid ${border};box-shadow:0 4px 14px rgba(20,15,31,0.18);display:flex;align-items:center;justify-content:center">
+		html: `<div class="${selected ? "pin-bob" : ""}" role="img" aria-label="${escapeHtml(place.name)} – ${escapeHtml(badge(place.halal_status).label)}" title="${escapeHtml(place.name)} – ${escapeHtml(badge(place.halal_status).label)}" style="width:${size}px;height:${size}px;border-radius:9999px;background:#fff;border:3px solid ${border};box-shadow:0 4px 14px rgba(20,15,31,0.18);display:flex;align-items:center;justify-content:center">
 			<svg width="${size - 14}" height="${size - 14}" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${PIN_VARIANTS[v]}</svg>
 		</div>`,
 		iconSize: [size, size],
@@ -80,6 +83,12 @@ const PIN_COLOUR: Record<string, string> = {
 	Other: "#52525B",
 };
 
+function escapeHtml(s: string): string {
+	return s.replace(/[&<>"']/g, (c) =>
+		({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string)
+	);
+}
+
 function pinVariantFor(name: string, cuisine: string): string {
 	const n = name.toLowerCase();
 	for (const [re, v] of PIN_KEYWORDS) {
@@ -97,6 +106,7 @@ export default function MapView({
 	focusId,
 	focusIds,
 	route,
+	mapLabel,
 	onPinClick,
 	onVisibleChange,
 }: {
@@ -107,12 +117,14 @@ export default function MapView({
 	focusId: number | null;
 	focusIds: number[];
 	route: { lat: number; lng: number } | null;
+	mapLabel?: string;
 	onPinClick: (id: number) => void;
 	onVisibleChange?: (ids: number[]) => void;
 }) {
 	const divRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<L.Map | null>(null);
 	const pinsRef = useRef<Map<number, L.Marker>>(new Map());
+	const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
 	const routeRef = useRef<L.Polyline | null>(null);
 
 	useEffect(() => {
@@ -138,6 +150,14 @@ export default function MapView({
 		if (window.innerWidth >= 768) {
 			L.control.zoom({ position: "bottomright" }).addTo(map);
 		}
+		// R2-8: clustering so overlapping pins spread out on tap
+		const cluster = L.markerClusterGroup({
+			showCoverageOnHover: false,
+			spiderfyOnMaxZoom: true,
+			maxClusterRadius: 40,
+		});
+		cluster.addTo(map);
+		clusterRef.current = cluster;
 		mapRef.current = map;
 		return () => {
 			ro.disconnect();
@@ -145,13 +165,15 @@ export default function MapView({
 			map.remove();
 			mapRef.current = null;
 			pinsRef.current.clear();
+			clusterRef.current = null;
 		};
 	}, []);
 
-	// draw / update pins
+	// draw / update pins (clustered)
 	useEffect(() => {
 		const map = mapRef.current;
-		if (!map) return;
+		const cluster = clusterRef.current;
+		if (!map || !cluster) return;
 		const seen = new Set<number>();
 		for (const p of places) {
 			seen.add(p.id);
@@ -160,15 +182,15 @@ export default function MapView({
 			if (marker) {
 				marker.setIcon(icon);
 			} else {
-				const m = L.marker([p.lat, p.lng], { icon, riseOnHover: true })
-					.addTo(map)
+				const m = L.marker([p.lat, p.lng], { icon, riseOnHover: true, keyboard: true })
 					.on("click", () => onPinClick(p.id));
+				cluster.addLayer(m);
 				pinsRef.current.set(p.id, m);
 			}
 		}
 		for (const [id, marker] of pinsRef.current) {
 			if (!seen.has(id)) {
-				marker.remove();
+				cluster.removeLayer(marker);
 				pinsRef.current.delete(id);
 			}
 		}
@@ -232,6 +254,13 @@ export default function MapView({
 		};
 	}, [route, userCoords]);
 
+	// R2-2: centre on the location (or chosen area) when no ?place= focus
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map || focusId != null || focusIds.length > 0) return;
+		map.setView([centre.lat, centre.lng], map.getZoom() < 14 ? 14 : map.getZoom());
+	}, [centre.lat, centre.lng]);
+
 	// pan to selected place
 	useEffect(() => {
 		const map = mapRef.current;
@@ -287,7 +316,7 @@ export default function MapView({
 			ref={divRef}
 			className="w-full h-full bg-map"
 			role="application"
-			aria-label="Map of halal places in Seri Kembangan"
+			aria-label={mapLabel ?? "Map of halal places"}
 		/>
 	);
 }

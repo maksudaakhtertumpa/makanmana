@@ -8,10 +8,11 @@ import { useUserLocation } from "@/hooks/use-user-location";
 import type { PlaceCard } from "@/lib/places";
 import { HalalBadge } from "@/components/badges";
 import { FoodIcon } from "@/components/food-icon";
-import { walkMinutes, driveMinutes, distanceKm, DIRECTION_LINKS } from "@/lib/geo";
-import { cuisineGroup } from "@/lib/cuisine";
+import { walkMinutes, driveMinutes, distanceKm, DIRECTION_LINKS, openGrab } from "@/lib/geo";
+import { placeCuisineGroup, cap } from "@/lib/cuisine";
 import { formatHours, isOpenNow } from "@/lib/hours";
 import { PlaceRow } from "@/components/place-cards";
+import { ToggleSwitch } from "@/app/(app)/home-client";
 
 // Leaflet needs window; load the map itself lazily.
 const MapView = dynamic(() => import("@/components/map-view"), {
@@ -31,6 +32,8 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 	const [route, setRoute] = useState<{ lat: number; lng: number } | null>(null);
 	const [query, setQuery] = useState("");
 	const [visibleIds, setVisibleIds] = useState<number[] | null>(null);
+	// R2-8: same verified-only default as Home, component state only
+	const [showUnverified, setShowUnverified] = useState(false);
 
 	const focusId = sp.get("place") ? Number(sp.get("place")) : null;
 	const idsParam = sp.get("ids")?.split(",").map(Number).filter(Boolean) ?? [];
@@ -48,16 +51,22 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 		[location]
 	);
 
-	// on-map search: filter markers by name or dish
+	// on-map search: filter markers by name or dish; unverified hidden by default
 	const filtered = useMemo(() => {
 		const q = query.trim().toLowerCase();
-		if (!q) return places;
-		return places.filter(
-			(p) =>
+		return places.filter((p) => {
+			if (
+				!showUnverified &&
+				!["jakim", "muslim_owned", "pork_free"].includes(p.halal_status)
+			)
+				return false;
+			if (!q) return true;
+			return (
 				p.name.toLowerCase().includes(q) ||
 				(p.dishes ?? "").toLowerCase().includes(q)
-		);
-	}, [places, query]);
+			);
+		});
+	}, [places, query, showUnverified]);
 
 	const onVisibleChange = useCallback(
 		(ids: number[]) => setVisibleIds(ids),
@@ -96,6 +105,13 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 				<h2 className="text-[14px] font-semibold text-ink px-1">
 					Places in view · {listPlaces.length}
 				</h2>
+				<div className="px-1 border-b border-border pb-2">
+					<ToggleSwitch
+						checked={showUnverified}
+						onChange={setShowUnverified}
+						label="Show unverified places"
+					/>
+				</div>
 				{listPlaces.map((p) => (
 					<PlaceRow key={p.id} place={p} />
 				))}
@@ -110,6 +126,7 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 				<MapView
 					places={filtered}
 					centre={centre}
+					mapLabel={`Map of halal places near ${location.label}`}
 					userCoords={centre}
 					selectedId={selected?.id ?? null}
 					focusId={focusId}
@@ -200,9 +217,9 @@ function BottomSheet({
 		: place.opening_hours
 			? `Open ${formatHours(place.opening_hours)}`
 			: null;
-	const meta = [cuisineGroup(place.cuisine), openLabel].filter(Boolean).join(" · ");
+	const meta = [cap(placeCuisineGroup(place.name, place.cuisine)), openLabel].filter(Boolean).join(" · ");
 	return (
-		<div className="absolute bottom-24 md:bottom-4 md:right-4 md:left-auto inset-x-3 md:inset-x-auto md:w-[380px] z-[1000] bg-surface rounded-t-[30px] rounded-b-card md:rounded-card shadow-card p-4 flex flex-col gap-3 fade-up max-h-[46%] md:max-h-none overflow-y-auto">
+		<div className="absolute inset-x-3 md:inset-x-auto md:right-4 md:top-4 md:bottom-auto md:w-[380px] z-[1000] bg-surface rounded-t-[30px] rounded-b-card md:rounded-card shadow-card p-4 flex flex-col gap-3 fade-up" style={{ bottom: "calc(78px + env(safe-area-inset-bottom) + 12px)" }}>
 			<button
 				type="button"
 				onClick={onClose}
@@ -228,12 +245,14 @@ function BottomSheet({
 					)}
 				</div>
 			</div>
-			{km > 0 && (
+			{km > 0 && km <= 30 ? (
 				<div className="grid grid-cols-3 gap-2">
 					<Stat icon={<Footprints size={16} />} label={`${walkMinutes(km)} min`} sub="walk (est.)" />
 					<Stat icon={<Car size={16} />} label={`${driveMinutes(km)} min`} sub="drive (est.)" />
 					<Stat icon={<Navigation size={16} />} label={`${km.toFixed(1)} km`} sub="distance" />
 				</div>
+			) : (
+				<p className="text-[12px] text-muted text-center">You&apos;re far from here</p>
 			)}
 			{!routing && (
 				<button
@@ -244,12 +263,12 @@ function BottomSheet({
 					<ArrowUp size={16} /> Show route
 				</button>
 			)}
-			<div className="grid grid-cols-2 gap-2">
+			<div className="grid grid-cols-3 gap-2">
 				<a
 					href={DIRECTION_LINKS.google(place.lat, place.lng)}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="h-11 rounded-btn bg-accent text-ink text-[13px] font-semibold flex items-center justify-center shadow-glow active:scale-[0.97] transition-transform"
+					className="h-11 rounded-btn bg-accent text-ink text-[12px] font-semibold flex items-center justify-center shadow-glow active:scale-[0.97] transition-transform"
 				>
 					Google Maps
 				</a>
@@ -257,10 +276,17 @@ function BottomSheet({
 					href={DIRECTION_LINKS.waze(place.lat, place.lng)}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="h-11 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
+					className="h-11 rounded-btn bg-surface border border-border text-ink text-[12px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
 				>
 					Waze
 				</a>
+				<button
+					type="button"
+					onClick={() => openGrab(place.lat, place.lng)}
+					className="h-11 rounded-btn bg-surface border border-border text-ink text-[12px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
+				>
+					Grab (app)
+				</button>
 			</div>
 			<a
 				href={`/places/${place.id}`}
