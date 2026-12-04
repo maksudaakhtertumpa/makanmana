@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { Search, Sparkles, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { PlaceCard } from "@/lib/places";
@@ -13,6 +14,12 @@ import { LocationPill } from "@/components/location-pill";
 import { HalalLegend } from "@/components/halal-legend";
 import { distanceKm } from "@/lib/geo";
 import { isOpenNow } from "@/lib/hours";
+
+// D1: the real map on the desktop right column, loaded client-only
+const MiniMap = dynamic(() => import("@/components/map-view"), {
+	ssr: false,
+	loading: () => <div className="h-full w-full bg-map animate-pulse" />,
+});
 
 type Filters = {
 	q: string;
@@ -45,6 +52,7 @@ export function HomeClient({
 	}, [places, location]);
 
 	const [showCount, setShowCount] = useState(20);
+	const [hoverId, setHoverId] = useState<number | null>(null);
 	// R2-5: verified-only by default, never remembered between visits.
 	const [showUnverified, setShowUnverified] = useState(false);
 	const toggleUnverified = (v: boolean) => {
@@ -352,7 +360,7 @@ export function HomeClient({
 					<h2 className="text-[17px] font-semibold text-ink">
 						Search results ({filtered.length})
 					</h2>
-					<PlaceList places={filtered} emptyNote={emptyNote} showUnverified={showUnverified} onShowUnverified={() => setShowUnverified(true)} />
+					<PlaceList places={filtered} emptyNote={emptyNote} showUnverified={showUnverified} onShowUnverified={() => setShowUnverified(true)} onHover={setHoverId} />
 				</section>
 			)}
 
@@ -386,7 +394,7 @@ export function HomeClient({
 								Showing checked places only. Unverified places are hidden.
 							</p>
 						)}
-						<PlaceList places={nearby} emptyNote={emptyNote} showUnverified={showUnverified} onShowUnverified={() => setShowUnverified(true)} />
+						<PlaceList places={nearby} emptyNote={emptyNote} showUnverified={showUnverified} onShowUnverified={() => setShowUnverified(true)} onHover={setHoverId} />
 						{showCount < nearbyAll.length && (
 							<button
 								type="button"
@@ -408,20 +416,32 @@ export function HomeClient({
 				</>
 			)}
 			</div>
-			{/* RIGHT column (laptop): small map + Open full map + halal legend, sticky */}
-			<aside className="hidden md:flex flex-col gap-4 sticky top-20 self-start">
-				<Link
-					href="/map"
-					className="relative block h-[240px] rounded-card shadow-card bg-map overflow-hidden"
-				>
-					<span className="absolute inset-0 flex items-center justify-center">
-						<MapPin size={40} className="text-accent-dark" />
-					</span>
-					<span className="absolute bottom-3 inset-x-3 h-10 rounded-btn bg-surface shadow-soft text-ink text-sm font-semibold flex items-center justify-center">
+			{/* RIGHT column (laptop): the real map + Open full map + halal legend, sticky */}
+			<aside className="hidden md:block sticky top-20 self-start">
+				<div className="relative h-[calc(100vh-112px)] min-h-[420px] rounded-card overflow-hidden border border-border bg-map shadow-sm">
+					<MiniMap
+						places={nearbyAll.length ? nearby : filtered}
+						centre={location}
+						userCoords={location}
+						selectedId={hoverId}
+						focusId={null}
+						focusIds={[]}
+						route={null}
+						mapLabel={`Map of halal places near ${location.label}`}
+						onPinClick={(id) =>
+							document.getElementById(`place-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
+						}
+					/>
+					<Link
+						href="/map"
+						className="absolute top-3 right-3 z-[500] rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow"
+					>
 						Open full map
-					</span>
-				</Link>
-				<HalalLegend />
+					</Link>
+				</div>
+				<div className="mt-4">
+					<HalalLegend />
+				</div>
 			</aside>
 		</div>
 	);
@@ -432,11 +452,13 @@ function PlaceList({
 	emptyNote,
 	onShowUnverified,
 	showUnverified,
+	onHover,
 }: {
 	places: PlaceCard[];
 	emptyNote?: string;
 	onShowUnverified?: () => void;
 	showUnverified?: boolean;
+	onHover?: (id: number | null) => void;
 }) {
 	if (places.length === 0) {
 		return (
@@ -463,7 +485,14 @@ function PlaceList({
 			</div>
 			<div className="hidden md:grid grid-cols-3 gap-4">
 				{places.map((p) => (
-					<PlaceCardGrid key={p.id} place={p} />
+					<div
+						key={p.id}
+						id={`place-${p.id}`}
+						onMouseEnter={() => onHover?.(p.id)}
+						onMouseLeave={() => onHover?.(null)}
+					>
+						<PlaceCardGrid place={p} />
+					</div>
 				))}
 			</div>
 		</>
