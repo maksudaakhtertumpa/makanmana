@@ -32,9 +32,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 				if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Enter a valid email address.";
 				return "";
 			case "password":
-				if (value.length < 8) return "Password must be at least 8 characters.";
+				if (!value) return mode === "login" ? "Enter your password." : "Please choose a password.";
+				if (mode === "signup" && value.length < 8) return "Password must be at least 8 characters.";
 				return "";
 			case "confirm":
+				if (!value) return "Please confirm your password.";
 				if (value !== all.password) return "Passwords do not match.";
 				return "";
 			default:
@@ -123,7 +125,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 					href={`/login?next=${encodeURIComponent(next)}`}
 					role="tab"
 					aria-selected={mode === "login"}
-					className={`text-[15px] pb-1.5 border-b-[3px] ${
+					className={`text-[15px] min-h-[44px] flex items-end pb-1.5 border-b-[3px] ${
 						mode === "login"
 							? "text-ink border-accent font-semibold"
 							: "text-muted-2 border-transparent"
@@ -135,7 +137,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 					href={`/signup?next=${encodeURIComponent(next)}`}
 					role="tab"
 					aria-selected={mode === "signup"}
-					className={`text-[15px] pb-1.5 border-b-[3px] ${
+					className={`text-[15px] min-h-[44px] flex items-end pb-1.5 border-b-[3px] ${
 						mode === "signup"
 							? "text-ink border-accent font-semibold"
 							: "text-muted-2 border-transparent"
@@ -145,7 +147,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 				</Link>
 			</div>
 
-			<form onSubmit={submit} className="flex flex-col gap-4 px-6">
+			<form onSubmit={submit} noValidate className="flex flex-col gap-4 px-6">
 				{mode === "signup" && (
 					<Field
 						id="name"
