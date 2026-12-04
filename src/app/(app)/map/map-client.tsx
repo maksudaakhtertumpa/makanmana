@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MapPin, Navigation, Footprints, Car, ArrowUp, X } from "lucide-react";
+import { MapPin, Navigation, Footprints, Car, ArrowUp, X, ChevronLeft, Search } from "lucide-react";
 import { useGeo } from "@/hooks/use-geo";
 import type { PlaceCard } from "@/lib/places";
 import { HalalBadge } from "@/components/badges";
@@ -11,6 +11,7 @@ import { FoodIcon } from "@/components/food-icon";
 import { walkMinutes, driveMinutes, distanceKm, DIRECTION_LINKS } from "@/lib/geo";
 import { cuisineGroup } from "@/lib/cuisine";
 import { formatHours, isOpenNow } from "@/lib/hours";
+import { PlaceRow } from "@/components/place-cards";
 
 // Leaflet needs window; load the map itself lazily.
 const MapView = dynamic(() => import("@/components/map-view"), {
@@ -28,6 +29,8 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 	const { coords, locate, locating } = useGeo();
 	const [selected, setSelected] = useState<PlaceCard | null>(null);
 	const [route, setRoute] = useState<{ lat: number; lng: number } | null>(null);
+	const [query, setQuery] = useState("");
+	const [visibleIds, setVisibleIds] = useState<number[] | null>(null);
 
 	const focusId = sp.get("place") ? Number(sp.get("place")) : null;
 	const idsParam = sp.get("ids")?.split(",").map(Number).filter(Boolean) ?? [];
@@ -39,15 +42,28 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 		if (p) setSelected(p);
 	}, [focusId, places]);
 
-	// multi-place fit: nothing to select, MapView fits bounds via ids prop
-	// (pass idsParam through; effect above handles only the single-place case)
-
 	const centre = useMemo(
 		() => ({
 			lat: coords?.lat ?? places[0]?.lat ?? 3.03333,
 			lng: coords?.lng ?? places[0]?.lng ?? 101.71667,
 		}),
 		[coords, places]
+	);
+
+	// on-map search: filter markers by name or dish
+	const filtered = useMemo(() => {
+		const q = query.trim().toLowerCase();
+		if (!q) return places;
+		return places.filter(
+			(p) =>
+				p.name.toLowerCase().includes(q) ||
+				(p.dishes ?? "").toLowerCase().includes(q)
+		);
+	}, [places, query]);
+
+	const onVisibleChange = useCallback(
+		(ids: number[]) => setVisibleIds(ids),
+		[]
 	);
 
 	const onPinClick = useCallback(
@@ -67,11 +83,34 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 		router.replace("/map", { scroll: false });
 	}, [router]);
 
+	// tablet/laptop list: places in the current view (or all before the
+	// first moveend report arrives)
+	const listPlaces = useMemo(() => {
+		if (visibleIds == null) return filtered;
+		const inView = new Set(visibleIds);
+		return filtered.filter((p) => inView.has(p.id));
+	}, [filtered, visibleIds]);
+
 	return (
-		<div className="fixed inset-0 top-0 bottom-[78px] md:static md:inset-auto md:bottom-auto md:z-auto md:h-[calc(100vh-4rem)] flex flex-col">
+		<div className="fixed inset-0 top-0 bottom-[78px] md:static md:inset-auto md:bottom-auto md:z-auto md:h-[calc(100vh-4rem)] flex">
+			{/* tablet/laptop: list of places in the current view */}
+			<aside className="hidden md:flex flex-col w-[340px] h-full bg-bg border-r border-border overflow-y-auto p-4 gap-2">
+				<h2 className="text-[14px] font-semibold text-ink px-1">
+					Places in view · {listPlaces.length}
+				</h2>
+				{listPlaces.map((p) => (
+					<PlaceRow key={p.id} place={p} />
+				))}
+				{listPlaces.length === 0 && (
+					<p className="text-[12px] text-muted px-1 py-4">
+						No places in this part of the map. Pan around or zoom out.
+					</p>
+				)}
+			</aside>
+
 			<div className="relative flex-1 min-h-0">
 				<MapView
-					places={places}
+					places={filtered}
 					centre={centre}
 					userCoords={coords}
 					selectedId={selected?.id ?? null}
@@ -79,8 +118,37 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 					focusIds={idsParam}
 					route={route ?? (selected && coords ? { lat: selected.lat, lng: selected.lng } : null)}
 					onPinClick={onPinClick}
+					onVisibleChange={onVisibleChange}
 				/>
-				<div className="absolute top-4 right-4 flex flex-col gap-2 z-[1000]">
+
+				{/* top bar over the map (phone): back, search, locate */}
+				<div className="md:hidden absolute top-3 inset-x-3 z-[500] flex gap-2">
+					<button
+						type="button"
+						onClick={() => router.back()}
+						aria-label="Back"
+						className="w-12 h-12 rounded-btn bg-surface shadow-soft flex items-center justify-center text-ink shrink-0 active:scale-[0.97] transition-transform"
+					>
+						<ChevronLeft size={20} />
+					</button>
+					<div className="flex-1 min-w-0 flex items-center gap-2 bg-surface rounded-btn shadow-soft h-12 px-4">
+						<Search size={16} className="text-muted-2 shrink-0" />
+						<input
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+							placeholder="Search on map"
+							aria-label="Search places on the map"
+							className="flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted-2"
+						/>
+						{query && (
+							<button type="button" onClick={() => setQuery("")} aria-label="Clear search">
+								<X size={14} className="text-muted-2" />
+							</button>
+						)}
+					</div>
+				</div>
+
+				<div className="absolute top-4 right-4 md:top-16 flex flex-col gap-2 z-[500]">
 					<button
 						type="button"
 						onClick={locate}
@@ -94,6 +162,7 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 						)}
 					</button>
 				</div>
+
 				{selected && (
 					<BottomSheet
 						place={selected}

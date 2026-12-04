@@ -7,17 +7,17 @@ import type { PlaceCard } from "@/lib/places";
 import { badge } from "@/lib/halal";
 import { cuisineGroup } from "@/lib/cuisine";
 
-// Pins: white circle with a small food image; border colour follows the
-// halal badge. Selected place: bigger yellow pin. User: blue pulsing dot.
+// Pins: white circle with a small food image; the ring colour follows the
+// halal status (T9). Selected place: bigger, yellow ring. User: blue pulsing dot.
 function pinIcon(place: PlaceCard, selected: boolean): L.DivIcon {
 	const size = selected ? 48 : 36;
 	const v = pinVariantFor(place.name, place.cuisine);
 	const group = cuisineGroup(place.cuisine);
 	const colour = PIN_COLOUR[group] ?? "#52525B";
-	const border = selected ? "#FEDB71" : "#FFFFFF";
+	const border = selected ? "#E0A800" : (badge(place.halal_status).pin ?? "#FFFFFF");
 	return L.divIcon({
 		className: "",
-		html: `<div class="${selected ? "pin-bob" : ""}" style="width:${size}px;height:${size}px;border-radius:9999px;background:#fff;border:3px solid ${border};box-shadow:0 4px 14px rgba(20,15,31,0.15);display:flex;align-items:center;justify-content:center">
+		html: `<div class="${selected ? "pin-bob" : ""}" style="width:${size}px;height:${size}px;border-radius:9999px;background:#fff;border:3px solid ${border};box-shadow:0 4px 14px rgba(20,15,31,0.18);display:flex;align-items:center;justify-content:center">
 			<svg width="${size - 14}" height="${size - 14}" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${PIN_VARIANTS[v]}</svg>
 		</div>`,
 		iconSize: [size, size],
@@ -98,6 +98,7 @@ export default function MapView({
 	focusIds,
 	route,
 	onPinClick,
+	onVisibleChange,
 }: {
 	places: PlaceCard[];
 	centre: { lat: number; lng: number };
@@ -107,6 +108,7 @@ export default function MapView({
 	focusIds: number[];
 	route: { lat: number; lng: number } | null;
 	onPinClick: (id: number) => void;
+	onVisibleChange?: (ids: number[]) => void;
 }) {
 	const divRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<L.Map | null>(null);
@@ -125,8 +127,21 @@ export default function MapView({
 			maxZoom: 19,
 			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 		}).addTo(map);
+		// T9: grey-tiles fix — re-measure after mount, on resize and on
+		// orientation change so Leaflet knows the real container size.
+		const remeasure = () => map.invalidateSize();
+		requestAnimationFrame(remeasure);
+		const ro = new ResizeObserver(remeasure);
+		ro.observe(divRef.current);
+		window.addEventListener("orientationchange", remeasure);
+		// zoom buttons bottom-right on tablet/laptop only
+		if (window.innerWidth >= 768) {
+			L.control.zoom({ position: "bottomright" }).addTo(map);
+		}
 		mapRef.current = map;
 		return () => {
+			ro.disconnect();
+			window.removeEventListener("orientationchange", remeasure);
 			map.remove();
 			mapRef.current = null;
 			pinsRef.current.clear();
@@ -251,6 +266,21 @@ export default function MapView({
 			map.fitBounds(L.latLngBounds(pts).pad(0.25));
 		}
 	}, [focusIds, places]);
+
+	// report which pins are inside the current view (tablet/laptop list)
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map || !onVisibleChange) return;
+		const report = () => {
+			const b = map.getBounds();
+			onVisibleChange(places.filter((p) => b.contains([p.lat, p.lng])).map((p) => p.id));
+		};
+		report();
+		map.on("moveend", report);
+		return () => {
+			map.off("moveend", report);
+		};
+	}, [places, onVisibleChange]);
 
 	return (
 		<div
