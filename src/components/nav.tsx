@@ -5,8 +5,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, MapPin, MessageCircle, Heart, User, UtensilsCrossed } from "lucide-react";
+import { Home, MapPin, MessageCircle, Heart, User } from "lucide-react";
 import { LocationPill } from "@/components/location-pill";
+import { LogoMark } from "@/components/logo";
 
 const ITEMS = [
 	{ href: "/", label: "Home", Icon: Home },
@@ -65,9 +66,7 @@ export function TopBar({ userName }: { userName?: string | null }) {
 	return (
 		<header className="hidden md:flex sticky top-0 z-40 bg-surface/95 backdrop-blur items-center gap-6 px-[4%] h-16 border-b border-border">
 			<Link href="/" className="flex items-center gap-2" aria-label="MakanMana home">
-				<span className="w-9 h-9 rounded-[10px] bg-accent flex items-center justify-center">
-					<UtensilsCrossed size={18} className="text-ink" strokeWidth={2} />
-				</span>
+				<LogoMark size={36} radius={10} icon={20} />
 				<span className="font-bold text-ink text-lg">MakanMana</span>
 			</Link>
 			<LocationPill className="ml-2 hidden lg:flex" />
