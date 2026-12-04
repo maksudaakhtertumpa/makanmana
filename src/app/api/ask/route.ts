@@ -188,13 +188,12 @@ async function llm(
 	user: string,
 	env: Record<string, string | undefined>
 ): Promise<string | null> {
-	const key = env.ILMU_API_KEY;
+	// Keys never contain whitespace; pasted values often carry newlines from
+	// terminal line-wrap or a trailing newline. Strip it all instead of
+	// rejecting, so a valid key is never disabled by paste artifacts.
+	const key = env.ILMU_API_KEY?.replace(/\s+/g, "");
 	if (!key) {
 		console.error("[ask:ilmu] ILMU_API_KEY not set");
-		return null;
-	}
-	if (/\s/.test(key)) {
-		console.error(`[ask:ilmu] ILMU_API_KEY has invalid characters (len=${key.length})`);
 		return null;
 	}
 	try {
@@ -212,7 +211,11 @@ async function llm(
 			signal: AbortSignal.timeout(20000),
 		});
 		if (!res.ok) {
-			console.error(`[ask:ilmu] HTTP ${res.status}`);
+			// log the response body (truncated) so 401/403 causes are visible in wrangler tail
+			const body = await res.text().catch(() => "");
+			console.error(
+				`[ask:ilmu] HTTP ${res.status} ${ILMU_URL} model=${ILMU_MODEL} body=${body.slice(0, 300)}`
+			);
 			return null;
 		}
 		const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
