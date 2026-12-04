@@ -5,7 +5,7 @@ import { cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
-	return { title: "MakanMana · Halal food in Seri Kembangan" };
+	return { title: "MakanMana · Halal food near you" };
 }
 
 export default async function HomePage() {

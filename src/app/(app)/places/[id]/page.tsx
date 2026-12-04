@@ -7,10 +7,11 @@ import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { HalalBadge, Rating } from "@/components/badges";
 import { FoodIcon } from "@/components/food-icon";
 import { badge, sourceText } from "@/lib/halal";
-import { distanceKm, priceLabel, DIRECTION_LINKS, AREA_CENTRE } from "@/lib/geo";
+import { priceLabel } from "@/lib/geo";
 import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 import { PlaceActions } from "./place-actions";
 import { PlaceBottomBar, PlaceSidePanel } from "./place-bottom-bar";
+import { DistanceLine } from "./distance-line";
 import { AddDishSheet } from "./add-dish-sheet";
 import { Background } from "@/components/background";
 
@@ -78,7 +79,7 @@ export default async function PlacePage({
 				.first())
 		: false;
 
-	const km = distanceKm(AREA_CENTRE.lat, AREA_CENTRE.lng, place.lat, place.lng);
+	// R2-1: distance is rendered by DistanceLine from the location context
 	const srcText = sourceText(place.status_source);
 	const expired = place.cert_expiry ? new Date(place.cert_expiry) < new Date() : false;
 	// P3: an expired certificate is treated as unverified with an amber note
@@ -132,7 +133,7 @@ export default async function PlacePage({
 					<h2 className="text-[22px] font-semibold text-ink">{place.name}</h2>
 					<div className="mt-1 flex items-center justify-center gap-3">
 						<Rating value={place.avg_rating} count={place.review_count} />
-						<span className="text-[12px] text-muted">{km.toFixed(1)} km away</span>
+						<DistanceLine lat={place.lat} lng={place.lng} />
 					</div>
 				</div>
 
@@ -282,7 +283,7 @@ export default async function PlacePage({
 
 			{/* laptop side panel */}
 			<aside className="hidden md:flex flex-col gap-4 w-[340px] shrink-0 sticky top-20 self-start mt-12">
-				<PlaceSidePanel placeId={place.id} km={km} lat={place.lat} lng={place.lng} address={place.address} />
+				<PlaceSidePanel placeId={place.id} km={0} lat={place.lat} lng={place.lng} address={place.address} />
 			</aside>
 		</main>
 

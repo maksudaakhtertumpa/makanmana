@@ -32,8 +32,14 @@ export async function GET(req: Request) {
 			lat,
 			lon: lng,
 			format: "json",
+			accept_language: "en",
 		})}`,
-		{ headers: { "User-Agent": "MakanMana/1.0 (hackathon; contact: <NOREPLY>@users.noreply.github.com)" } }
+		{
+			headers: {
+				"User-Agent": "MakanMana/1.0 (hackathon; contact: <NOREPLY>@users.noreply.github.com)",
+				"Accept-Language": "en",
+			},
+		}
 	).catch(() => null);
 
 	let label: string | null = null;

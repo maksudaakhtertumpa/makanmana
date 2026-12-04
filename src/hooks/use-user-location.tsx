@@ -27,11 +27,16 @@ type LocationCtx = {
 	location: ChosenLocation;
 	recent: ChosenLocation[];
 	setLocation: (loc: ChosenLocation) => void;
-	/** true when the chosen point is > 15 km from Seri Kembangan */
+	/** true when the chosen point is > 30 km from the nearest live place area (Seri Kembangan) */
 	tooFar: boolean;
+	/** Sets the default covered area as a manual location (R2-1). */
+	setManual: (lat: number, lng: number, label: string) => void;
+	/** Clears the saved point back to the default. */
 	resetToDefault: () => void;
 	coords: { lat: number; lng: number } | null;
 	locate: () => void;
+	/** Promise version of locate(): resolves with the saved location (R2-2). */
+	locateAsync: () => Promise<ChosenLocation | null>;
 	locating: boolean;
 	gpsDenied: boolean;
 };
@@ -76,6 +81,16 @@ export function UserLocationProvider({ children }: { children: ReactNode }) {
 		}
 	}, []);
 
+	// R2-1: keep the default area available without wiping the saved one —
+	// resetToDefault clears the saved point, setManual keeps recents intact.
+	const setManual = useCallback(
+		(lat: number, lng: number, label: string) => {
+			setLocation({ lat, lng, label });
+		},
+		[setLocation]
+	);
+
+	// kept for any callers that really want to clear back to the default
 	const resetToDefault = useCallback(() => {
 		setLocationState(DEFAULT_LOCATION);
 		try {
@@ -113,11 +128,51 @@ export function UserLocationProvider({ children }: { children: ReactNode }) {
 		);
 	}, [setLocation]);
 
+	// R2-2: Promise wrapper around geolocation so the map locate button can
+	// fly to the result (or show the blocked message) once it resolves.
+	const locateAsync = useCallback((): Promise<ChosenLocation | null> => {
+		return new Promise((resolve) => {
+			if (!navigator.geolocation) {
+				setGpsDenied(true);
+				resolve(null);
+				return;
+			}
+			setLocating(true);
+			navigator.geolocation.getCurrentPosition(
+				(pos) => {
+					const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+					setCoords(pt);
+					setLocating(false);
+					fetch(`/api/geocode/reverse?lat=${pt.lat}&lng=${pt.lng}`)
+						.then((r) => (r.ok ? r.json() : Promise.reject()))
+						.then((d: unknown) => {
+							const label = (d as { label?: string })?.label ?? "My location";
+							const loc = { lat: pt.lat, lng: pt.lng, label };
+							setLocation(loc);
+							resolve(loc);
+						})
+						.catch(() => {
+							const loc = { lat: pt.lat, lng: pt.lng, label: "My location" };
+							setLocation(loc);
+							resolve(loc);
+						});
+				},
+				() => {
+					setLocating(false);
+					setGpsDenied(true);
+					resolve(null);
+				},
+				{ enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+			);
+		});
+	}, [setLocation]);
+
+	// R2-1: > 30 km from the covered area (Seri Kembangan) means no coverage
 	const tooFar =
 		Math.hypot(
 			(location.lat - DEFAULT_LOCATION.lat) * 111,
 			(location.lng - DEFAULT_LOCATION.lng) * 111.32
-		) > 15;
+		) > 30;
 
 	return (
 		<Ctx.Provider
@@ -126,9 +181,11 @@ export function UserLocationProvider({ children }: { children: ReactNode }) {
 				recent,
 				setLocation,
 				tooFar,
+				setManual,
 				resetToDefault,
 				coords,
 				locate,
+				locateAsync,
 				locating,
 				gpsDenied,
 			}}

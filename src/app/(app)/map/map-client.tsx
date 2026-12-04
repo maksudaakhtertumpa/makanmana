@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MapPin, Navigation, Footprints, Car, ArrowUp, X, ChevronLeft, Search } from "lucide-react";
-import { useGeo } from "@/hooks/use-geo";
+import { useUserLocation } from "@/hooks/use-user-location";
 import type { PlaceCard } from "@/lib/places";
 import { HalalBadge } from "@/components/badges";
 import { FoodIcon } from "@/components/food-icon";
@@ -26,7 +26,7 @@ const MapView = dynamic(() => import("@/components/map-view"), {
 export function MapClient({ places }: { places: PlaceCard[] }) {
 	const router = useRouter();
 	const sp = useSearchParams();
-	const { coords, locate, locating } = useGeo();
+	const { location, locateAsync, locating, tooFar, setManual } = useUserLocation();
 	const [selected, setSelected] = useState<PlaceCard | null>(null);
 	const [route, setRoute] = useState<{ lat: number; lng: number } | null>(null);
 	const [query, setQuery] = useState("");
@@ -42,12 +42,10 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 		if (p) setSelected(p);
 	}, [focusId, places]);
 
+	// R2-1: one source of truth — the location context, never a pin position
 	const centre = useMemo(
-		() => ({
-			lat: coords?.lat ?? places[0]?.lat ?? 3.03333,
-			lng: coords?.lng ?? places[0]?.lng ?? 101.71667,
-		}),
-		[coords, places]
+		() => ({ lat: location.lat, lng: location.lng }),
+		[location]
 	);
 
 	// on-map search: filter markers by name or dish
@@ -112,11 +110,11 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 				<MapView
 					places={filtered}
 					centre={centre}
-					userCoords={coords}
+					userCoords={centre}
 					selectedId={selected?.id ?? null}
 					focusId={focusId}
 					focusIds={idsParam}
-					route={route ?? (selected && coords ? { lat: selected.lat, lng: selected.lng } : null)}
+					route={route ?? (selected ? { lat: selected.lat, lng: selected.lng } : null)}
 					onPinClick={onPinClick}
 					onVisibleChange={onVisibleChange}
 				/>
@@ -151,7 +149,13 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 				<div className="absolute top-4 right-4 md:top-16 flex flex-col gap-2 z-[500]">
 					<button
 						type="button"
-						onClick={locate}
+						onClick={async () => {
+							const l = await locateAsync();
+							if (l) {
+								setSelected(null);
+								router.replace("/map", { scroll: false });
+							}
+						}}
 						aria-label="Find my location"
 						className="w-11 h-11 rounded-full bg-surface shadow-soft flex items-center justify-center text-you-are-here active:scale-[0.97] transition-transform"
 					>
@@ -166,7 +170,7 @@ export function MapClient({ places }: { places: PlaceCard[] }) {
 				{selected && (
 					<BottomSheet
 						place={selected}
-						from={coords ?? centre}
+						from={centre}
 						routing={!!route}
 						onRoute={() => setRoute({ lat: selected.lat, lng: selected.lng })}
 						onClose={closeSheet}

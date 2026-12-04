@@ -30,7 +30,7 @@ export function HomeClient({
 	places: PlaceCard[];
 	groupCounts: Map<CuisineGroup, number>;
 }) {
-	const { location, tooFar, resetToDefault } = useUserLocation();
+	const { location, tooFar, setManual } = useUserLocation();
 	const [withDistances, setWithDistances] = useState<PlaceCard[]>([]);
 	const loading = withDistances.length === 0;
 	useEffect(() => {
@@ -153,6 +153,44 @@ export function HomeClient({
 		);
 	}
 
+	// R2-1: far from every place -> the coverage empty state, not a 2600 km list.
+	if (tooFar) {
+		return (
+			<div className="flex flex-col gap-6 px-5 md:px-[4%] max-w-[720px] w-full mx-auto">
+				<header className="flex flex-col gap-3 fade-up">
+					<div className="md:hidden flex items-center justify-between">
+						<LocationPill />
+					</div>
+					<h1 className="text-[28px] leading-[1.2] font-bold tracking-tight text-ink">
+						No halal places near {location.label} yet
+					</h1>
+				</header>
+				<div className="bg-surface rounded-card shadow-card p-8 flex flex-col gap-5 items-center text-center">
+					<FoodIcon name="plate" cuisine="" size={72} className="shadow-soft" />
+					<p className="text-[14px] text-muted">
+						MakanMana currently covers <strong className="text-ink">Seri Kembangan, Selangor</strong>.
+						More areas are coming. You can add places near you.
+					</p>
+					<div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+						<button
+							type="button"
+							onClick={() => setManual(3.03333, 101.71667, "Seri Kembangan")}
+							className="h-12 px-6 rounded-btn bg-accent text-ink text-sm font-semibold flex items-center justify-center shadow-glow active:scale-[0.97] transition-transform"
+						>
+							Explore Seri Kembangan
+						</button>
+						<Link
+							href="/add"
+							className="h-12 px-6 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
+						>
+							Add a place near me
+						</Link>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
 	return (
 		<div className="md:grid md:grid-cols-[1fr_360px] md:gap-8 flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
 			{/* LEFT column (full width on phone): hero → search → quick filters
@@ -180,18 +218,6 @@ export function HomeClient({
 					<div className="md:hidden flex items-center justify-between">
 						<LocationPill />
 					</div>
-					{tooFar && (
-						<div className="bg-accent-light rounded-card p-3 text-[12px] text-ink flex items-center justify-between gap-2">
-							<span>MakanMana covers Seri Kembangan for now</span>
-							<button
-								type="button"
-								onClick={resetToDefault}
-								className="h-8 px-3 rounded-chip bg-accent text-ink text-[12px] font-semibold shrink-0"
-							>
-								Show Seri Kembangan
-							</button>
-						</div>
-					)}
 					<h1 className="md:hidden text-[28px] leading-[1.2] font-bold tracking-tight text-ink">
 						Let&apos;s find
 						<br />

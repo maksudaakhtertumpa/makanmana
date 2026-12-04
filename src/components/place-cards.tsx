@@ -15,8 +15,8 @@ export function PlaceCardGrid({ place }: { place: PlaceCardType }) {
 			<FoodIcon name={place.name} cuisine={place.cuisine} size={28} className="-mt-2 mb-2" />
 			<h3 className="text-[15px] font-bold text-ink leading-tight break-words line-clamp-2">{place.name}</h3>
 			<p className="text-[12px] text-muted mt-0.5">
-				{place.cuisine ? `${cuisineGroup(place.cuisine)} · ` : ""}
-				{place.distance_km.toFixed(1)} km
+				{place.cuisine ? `${cuisineGroup(place.cuisine)}` : ""}
+				{place.distance_km <= 30 ? ` · ${place.distance_km.toFixed(1)} km` : ""}
 			</p>
 			<Rating value={place.avg_rating} count={place.review_count} className="mt-1" />
 			<HalalBadge status={place.halal_status} className="mt-2" />
@@ -41,7 +41,8 @@ export function PlaceRow({ place }: { place: PlaceCardType }) {
 			<div className="min-w-0 flex-1">
 				<h3 className="text-[15px] font-bold text-ink truncate">{place.name}</h3>
 				<p className="text-[12px] text-muted mt-0.5 truncate">
-					{cuisineGroup(place.cuisine)} · {place.distance_km.toFixed(1)} km
+					{cuisineGroup(place.cuisine)}
+					{place.distance_km <= 30 ? ` · ${place.distance_km.toFixed(1)} km` : ""}
 					{priceText(place) ? ` · ${priceText(place)}` : ""}
 				</p>
 				<div className="mt-1.5 flex items-center gap-2 flex-wrap">
@@ -71,7 +72,9 @@ export function PopularCard({ place }: { place: PlaceCardType }) {
 			</h3>
 			<Rating value={place.avg_rating} count={place.review_count} className="mt-1" />
 			<HalalBadge status={place.halal_status} className="mt-2" />
-			<p className="text-[11px] text-muted mt-1.5">{place.distance_km.toFixed(1)} km</p>
+			<p className="text-[11px] text-muted mt-1.5">
+				{place.distance_km <= 30 ? `${place.distance_km.toFixed(1)} km` : "Far from you"}
+			</p>
 		</Link>
 	);
 }
