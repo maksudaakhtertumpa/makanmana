@@ -13,7 +13,9 @@ export const HALAL_BADGE: Record<
 		label: "JAKIM certified",
 		className: "bg-jakim-bg text-jakim-fg",
 		pin: "#1F6B3A",
-		meaning: "Certificate photo checked by admin",
+		// R2-6: the proof line comes from status_source (T4), never a photo
+		// claim unless cert_photo_url actually exists.
+		meaning: "Halal certificate issued by JAKIM",
 	},
 	muslim_owned: {
 		label: "Muslim-owned",

@@ -7,6 +7,7 @@ import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { HalalBadge, Rating } from "@/components/badges";
 import { FoodIcon } from "@/components/food-icon";
 import { badge, sourceText } from "@/lib/halal";
+import { cap, placeCuisineGroup } from "@/lib/cuisine";
 import { priceLabel } from "@/lib/geo";
 import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 import { PlaceActions } from "./place-actions";
@@ -142,7 +143,7 @@ export default async function PlacePage({
 						{formatHours(place.opening_hours) && (
 							<Meta icon={<Clock size={16} />} label={formatHours(place.opening_hours)} />
 						)}
-						{place.cuisine && <Meta icon={<UtensilsCrossed size={16} />} label={place.cuisine} />}
+						{place.cuisine && <Meta icon={<UtensilsCrossed size={16} />} label={cap(placeCuisineGroup(place.name, place.cuisine))} />}
 						{priceLabel(place.price_level) && (
 							<Meta icon={<MapPin size={16} />} label={priceLabel(place.price_level)} />
 						)}

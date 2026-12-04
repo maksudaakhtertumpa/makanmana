@@ -84,6 +84,27 @@ export function foodCircleStyle(cuisine: string): { background: string; color: s
 	return { background: GROUP_BG[g], color: ICON_COLOUR[g] };
 }
 
+// O3/R2-6: no chain logos (trademarks) — a letter avatar is the brand mark.
+export function PlaceAvatar({
+	name,
+	size = 28,
+	className = "",
+}: {
+	name: string;
+	size?: number;
+	className?: string;
+}) {
+	return (
+		<span
+			className={`inline-flex items-center justify-center rounded-full font-bold ${className}`}
+			style={{ ...{ background: "#FFF6E3", color: "#B45309" }, width: size, height: size, fontSize: size * 0.42 }}
+			aria-hidden="true"
+		>
+			{name.charAt(0).toUpperCase()}
+		</span>
+	);
+}
+
 export function FoodIcon({
 	name,
 	cuisine,

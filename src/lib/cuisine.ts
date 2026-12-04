@@ -60,6 +60,21 @@ export function cuisineGroup(raw: string): CuisineGroup {
 	return RAW_TO_GROUP[first] ?? "Other";
 }
 
+// R2-6: display capitalisation — "western" never appears in the UI
+export function cap(s: string): string {
+	if (!s) return s;
+	return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// R2-8: one rule — burger, fried-chicken and pizza chains are "Fast food"
+const FAST_FOOD_BRANDS =
+	/(mcdonald|kfc|burger king|pizza hut|domino|texas chicken|subway|wendy|popeyes|marrybrown)/i;
+
+export function placeCuisineGroup(name: string, raw: string): CuisineGroup {
+	if (FAST_FOOD_BRANDS.test(name)) return "Fast food";
+	return cuisineGroup(raw);
+}
+
 // Soft background colour per group so cards differ at a glance.
 export const GROUP_BG: Record<CuisineGroup, string> = {
 	Malay: "#FFF6E3",
