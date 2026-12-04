@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { HalalBadge, OpenNow, Rating } from "@/components/badges";
 import { FoodIcon } from "@/components/food-icon";
 import { priceLabel, priceText } from "@/lib/geo";
-import { cuisineGroup } from "@/lib/cuisine";
+import { placeCuisineGroup } from "@/lib/cuisine";
 import type { PlaceCard as PlaceCardType } from "@/lib/places";
 
 export function PlaceCardGrid({ place }: { place: PlaceCardType }) {
@@ -15,7 +15,7 @@ export function PlaceCardGrid({ place }: { place: PlaceCardType }) {
 			<FoodIcon name={place.name} cuisine={place.cuisine} size={28} className="-mt-2 mb-2" />
 			<h3 className="text-[15px] font-bold text-ink leading-tight break-words line-clamp-2">{place.name}</h3>
 			<p className="text-[12px] text-muted mt-0.5">
-				{place.cuisine ? `${cuisineGroup(place.cuisine)}` : ""}
+				{place.cuisine ? placeCuisineGroup(place.name, place.cuisine) : ""}
 				{place.distance_km <= 30 ? ` · ${place.distance_km.toFixed(1)} km` : ""}
 			</p>
 			<Rating value={place.avg_rating} count={place.review_count} className="mt-1" />
@@ -41,7 +41,7 @@ export function PlaceRow({ place }: { place: PlaceCardType }) {
 			<div className="min-w-0 flex-1">
 				<h3 className="text-[15px] font-bold text-ink truncate">{place.name}</h3>
 				<p className="text-[12px] text-muted mt-0.5 truncate">
-					{cuisineGroup(place.cuisine)}
+					{placeCuisineGroup(place.name, place.cuisine)}
 					{place.distance_km <= 30 ? ` · ${place.distance_km.toFixed(1)} km` : ""}
 					{priceText(place) ? ` · ${priceText(place)}` : ""}
 				</p>

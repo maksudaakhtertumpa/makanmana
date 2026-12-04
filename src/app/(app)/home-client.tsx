@@ -7,7 +7,7 @@ import type { PlaceCard } from "@/lib/places";
 import { PlaceRow, PopularCard, PlaceCardGrid } from "@/components/place-cards";
 import { priceLabel } from "@/lib/geo";
 import { FoodIcon } from "@/components/food-icon";
-import { CUISINE_GROUPS, cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
+import { CUISINE_GROUPS, cuisineGroup, placeCuisineGroup, type CuisineGroup } from "@/lib/cuisine";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { LocationPill } from "@/components/location-pill";
 import { HalalLegend } from "@/components/halal-legend";
@@ -80,7 +80,7 @@ export function HomeClient({
 		() =>
 			withDistances.filter((p) => {
 				if (!filters.group) return true;
-				return cuisineGroup(p.cuisine) === filters.group;
+				return placeCuisineGroup(p.name, p.cuisine) === filters.group;
 			}),
 		[withDistances, filters.group]
 	);
@@ -92,7 +92,8 @@ export function HomeClient({
 				p.halal_status === "not_halal" ||
 				(p.cert_expiry ? new Date(p.cert_expiry) < new Date() : false);
 			if (!showUnverified && effectivelyUnverified) return false;
-			if (filters.max_price && p.price_level > filters.max_price) return false;
+			// R2-8: "Under RM10" excludes unknown prices, not just high ones
+			if (filters.max_price && (p.price_level === 0 || p.price_level == null || p.price_level > filters.max_price)) return false;
 			if (filters.jakimOnly && p.halal_status !== "jakim") return false;
 			if (filters.topRated && p.avg_rating < 4) return false;
 			if (filters.open_now && !isOpenNow(p.opening_hours)) return false;
@@ -136,7 +137,7 @@ export function HomeClient({
 		: filters.topRated
 			? "No reviews yet. Be the first to review a place."
 			: filters.max_price === 1
-				? "No places with a known price under RM10 yet."
+				? "No places with a known price under RM10 yet. Prices come from menus and reviews."
 				: filters.open_now
 					? "No places are open right now."
 					: filters.group

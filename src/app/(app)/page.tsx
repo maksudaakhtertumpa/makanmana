@@ -1,6 +1,6 @@
 import { HomeClient } from "./home-client";
 import { listPlaces } from "@/lib/places";
-import { cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
+import { placeCuisineGroup, type CuisineGroup } from "@/lib/cuisine";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export default async function HomePage() {
 	const places = await listPlaces({});
 	const groupCounts = new Map<CuisineGroup, number>();
 	for (const p of places) {
-		const g = cuisineGroup(p.cuisine);
+		const g = placeCuisineGroup(p.name, p.cuisine);
 		groupCounts.set(g, (groupCounts.get(g) ?? 0) + 1);
 	}
 
