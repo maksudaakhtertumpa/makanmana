@@ -284,7 +284,7 @@ export default async function PlacePage({
 
 			{/* laptop side panel */}
 			<aside className="hidden md:flex flex-col gap-4 w-[340px] shrink-0 sticky top-20 self-start mt-12">
-				<PlaceSidePanel placeId={place.id} km={0} lat={place.lat} lng={place.lng} address={place.address} />
+				<PlaceSidePanel placeId={place.id} name={place.name} km={0} lat={place.lat} lng={place.lng} address={place.address} />
 			</aside>
 		</main>
 

@@ -1,10 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Share2, Navigation, Footprints, Car, X, MapPin, Copy } from "lucide-react";
 import { walkMinutes, driveMinutes, DIRECTION_LINKS, openGrab } from "@/lib/geo";
+
+// D3: a real Leaflet mini map with one pin, loaded client-only
+const MiniMap = dynamic(() => import("@/components/map-view"), {
+	ssr: false,
+	loading: () => <div className="h-[200px] w-full bg-map animate-pulse rounded-card" />,
+});
 
 // P7: phone sticky bottom bar (Share + Get directions sheet) and the laptop
 // sticky side panel (mini map, distance, buttons).
@@ -156,12 +163,14 @@ export function PlaceBottomBar({
 
 export function PlaceSidePanel({
 	placeId,
+	name,
 	km,
 	lat,
 	lng,
 	address,
 }: {
 	placeId: number;
+	name: string;
 	km: number;
 	lat: number;
 	lng: number;
@@ -169,17 +178,49 @@ export function PlaceSidePanel({
 }) {
 	return (
 		<>
-			<Link
-				href={`/map?place=${placeId}`}
-				className="relative block h-[200px] rounded-card shadow-card bg-map overflow-hidden"
-			>
-				<span className="absolute inset-0 flex items-center justify-center">
-					<MapPin size={36} className="text-accent-dark" />
-				</span>
-				<span className="absolute bottom-3 inset-x-3 h-10 rounded-btn bg-surface shadow-soft text-ink text-sm font-semibold flex items-center justify-center">
-					See on map
-				</span>
-			</Link>
+			<div className="relative h-[200px] rounded-card shadow-card overflow-hidden">
+				<MiniMap
+					places={[{
+						id: placeId,
+						name,
+						lat,
+						lng,
+						address: address ?? "",
+						cuisine: "",
+						price_level: 0,
+						opening_hours: "",
+						halal_status: "",
+						cert_photo_url: null,
+						photo_url: null,
+						avg_rating: 0,
+						review_count: 0,
+						status: "live",
+						created_by: null,
+						dishes: null,
+						status_source: null,
+						status_note: null,
+						checked_at: null,
+						cert_expiry: null,
+						price_min: null,
+						price_max: null,
+						distance_km: km,
+					}]}
+					centre={{ lat, lng }}
+					userCoords={null}
+					selectedId={placeId}
+					focusId={placeId}
+					focusIds={[]}
+					route={null}
+					mapLabel={`Map showing ${name}`}
+					onPinClick={() => {}}
+				/>
+				<Link
+					href={`/map?place=${placeId}`}
+					className="absolute bottom-3 inset-x-3 h-10 rounded-btn bg-surface shadow-soft text-ink text-sm font-semibold flex items-center justify-center z-[500]"
+				>
+					View on full map
+				</Link>
+			</div>
 
 			<div className="bg-surface rounded-card shadow-card p-5 flex flex-col gap-3">
 				<h3 className="text-[14px] font-semibold text-ink">Getting there</h3>
