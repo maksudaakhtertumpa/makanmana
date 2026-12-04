@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Flag, Heart, Share2, ChevronLeft, Clock, MapPin, UtensilsCrossed, Navigation } from "lucide-react";
 import { getPlace } from "@/lib/places";
@@ -9,9 +10,16 @@ import { badge, sourceText } from "@/lib/halal";
 import { distanceKm, priceLabel, DIRECTION_LINKS, AREA_CENTRE } from "@/lib/geo";
 import { formatHours, HOURS_UNKNOWN } from "@/lib/hours";
 import { PlaceActions } from "./place-actions";
+import { PlaceBottomBar, PlaceSidePanel } from "./place-bottom-bar";
 import { Background } from "@/components/background";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+	const { id } = await params;
+	const place = await getPlace(parseInt(id, 10));
+	return { title: place ? `${place.name} · MakanMana` : "Place not found · MakanMana" };
+}
 
 export default async function PlacePage({
 	params,
@@ -100,7 +108,8 @@ export default async function PlacePage({
 				<div aria-hidden="true" className="absolute right-16 bottom-2 w-16 h-16 rounded-full bg-white/20" />
 			</header>
 
-			<main className="max-w-[1280px] w-full mx-auto px-5 md:px-[4%] -mt-12 flex flex-col gap-5 relative z-10">
+			<main className="max-w-[1280px] w-full mx-auto flex gap-8 items-start px-5 md:px-[4%] -mt-12 relative z-10">
+			<div className="flex-1 min-w-0 flex flex-col gap-5">
 				{/* Big plate */}
 				<div className="mx-auto spin-in">
 					<FoodIcon name={place.name} cuisine={place.cuisine} size={64} className="shadow-card ring-4 ring-surface" />
@@ -179,41 +188,6 @@ export default async function PlacePage({
 					)}
 				</section>
 
-				{/* Directions */}
-				<section className="flex flex-col gap-3">
-					<h3 className="text-[17px] font-semibold text-ink">Directions</h3>
-					<div className="grid grid-cols-2 gap-2">
-						<a
-							href={DIRECTION_LINKS.google(place.lat, place.lng)}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="h-12 rounded-btn bg-accent text-ink text-[13px] font-semibold flex items-center justify-center shadow-glow active:scale-[0.97] transition-transform"
-						>
-							Google Maps
-						</a>
-						<a
-							href={DIRECTION_LINKS.waze(place.lat, place.lng)}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="h-12 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center active:scale-[0.97] transition-transform"
-						>
-							Waze
-						</a>
-					</div>
-					<a
-						href={`/map`}
-						className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.97] transition-transform"
-					>
-						<Navigation size={16} className="text-accent-dark" /> See on map
-					</a>
-					<a
-						href={`/places/${place.id}/report`}
-						className="h-12 rounded-btn bg-surface border border-danger/30 text-danger text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.97] transition-transform"
-					>
-						<Flag size={16} /> Report a problem
-					</a>
-				</section>
-
 				{/* Reviews */}
 				<section className="flex flex-col gap-3">
 					<div className="flex items-center justify-between">
@@ -251,7 +225,23 @@ export default async function PlacePage({
 						</div>
 					))}
 				</section>
-			</main>
+			</div>
+
+			{/* laptop side panel */}
+			<aside className="hidden md:flex flex-col gap-4 w-[340px] shrink-0 sticky top-20 self-start mt-12">
+				<PlaceSidePanel placeId={place.id} km={km} lat={place.lat} lng={place.lng} />
+			</aside>
+		</main>
+
+		{/* phone sticky bottom bar */}
+		<div className="md:hidden fixed bottom-[78px] inset-x-0 z-40 px-3 pb-3">
+			<PlaceBottomBar
+				placeId={place.id}
+				placeName={place.name}
+				lat={place.lat}
+				lng={place.lng}
+			/>
+		</div>
 		</div>
 	);
 }
