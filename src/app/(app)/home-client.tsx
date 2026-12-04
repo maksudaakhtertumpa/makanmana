@@ -45,16 +45,10 @@ export function HomeClient({
 	}, [places, location]);
 
 	const [showCount, setShowCount] = useState(20);
-	// P3: default lists verified only; "Show unverified" remembered
-	const [showUnverified, setShowUnverified] = useState(true);
-	useEffect(() => {
-		setShowUnverified(localStorage.getItem("makanmana.showUnverified") !== "0");
-	}, []);
+	// R2-5: verified-only by default, never remembered between visits.
+	const [showUnverified, setShowUnverified] = useState(false);
 	const toggleUnverified = (v: boolean) => {
 		setShowUnverified(v);
-		try {
-			localStorage.setItem("makanmana.showUnverified", v ? "1" : "0");
-		} catch {}
 	};
 	const [filters, setFilters] = useState<Filters>({
 		q: "",
@@ -139,11 +133,15 @@ export function HomeClient({
 	// tailored empty message for the quick filters
 	const emptyNote = filters.jakimOnly
 		? "No JAKIM-checked places yet."
-		: filters.max_price === 1
-			? "No places with a known price under RM10 yet."
-			: filters.open_now
-				? "No places are open right now."
-				: undefined;
+		: filters.topRated
+			? "No reviews yet. Be the first to review a place."
+			: filters.max_price === 1
+				? "No places with a known price under RM10 yet."
+				: filters.open_now
+					? "No places are open right now."
+					: filters.group
+						? `No checked ${filters.group} places here yet.`
+						: undefined;
 
 	if (loading) {
 		return (
@@ -327,7 +325,7 @@ export function HomeClient({
 					<h2 className="text-[17px] font-semibold text-ink">
 						Search results ({filtered.length})
 					</h2>
-					<PlaceList places={filtered} emptyNote={emptyNote} />
+					<PlaceList places={filtered} emptyNote={emptyNote} showUnverified={showUnverified} onShowUnverified={() => setShowUnverified(true)} />
 				</section>
 			)}
 
@@ -361,7 +359,7 @@ export function HomeClient({
 								Showing checked places only. Unverified places are hidden.
 							</p>
 						)}
-						<PlaceList places={nearby} emptyNote={emptyNote} />
+						<PlaceList places={nearby} emptyNote={emptyNote} showUnverified={showUnverified} onShowUnverified={() => setShowUnverified(true)} />
 						{showCount < nearbyAll.length && (
 							<button
 								type="button"
@@ -371,15 +369,11 @@ export function HomeClient({
 								Show more ({nearbyAll.length - showCount} left)
 							</button>
 						)}
-						<label className="flex items-center gap-2.5 text-[13px] font-medium text-muted cursor-pointer min-h-[44px] py-1">
-							<input
-								type="checkbox"
-								checked={showUnverified}
-								onChange={(e) => toggleUnverified(e.target.checked)}
-								className="accent-[#E0A800] w-[18px] h-[18px]"
-							/>
-							Show unverified places
-						</label>
+						<ToggleSwitch
+							checked={showUnverified}
+							onChange={toggleUnverified}
+							label="Show unverified places"
+						/>
 						<div className="md:hidden">
 							<HalalLegend collapsible />
 						</div>
@@ -409,16 +403,27 @@ export function HomeClient({
 function PlaceList({
 	places,
 	emptyNote,
+	onShowUnverified,
+	showUnverified,
 }: {
 	places: PlaceCard[];
 	emptyNote?: string;
+	onShowUnverified?: () => void;
+	showUnverified?: boolean;
 }) {
 	if (places.length === 0) {
 		return (
-			<div className="bg-surface rounded-card shadow-card p-8 text-center">
-				<p className="text-muted text-sm">
-					{emptyNote ?? "No matching places yet. Try removing a filter."}
-				</p>
+			<div className="bg-surface rounded-card shadow-card p-8 text-center flex flex-col gap-4 items-center">
+				<p className="text-muted text-sm">{emptyNote ?? "No matching places yet. Try removing a filter."}</p>
+				{onShowUnverified && !showUnverified && (
+					<button
+						type="button"
+						onClick={onShowUnverified}
+						className="h-11 px-5 rounded-btn bg-accent-light text-ink text-[13px] font-semibold active:scale-[0.97] transition-transform"
+					>
+						Show unverified places
+					</button>
+				)}
 			</div>
 		);
 	}
@@ -457,6 +462,40 @@ function Chip({
 			}`}
 		>
 			{children}
+		</button>
+	);
+}
+
+// R2-8: a real 44px toggle row instead of a 13px checkbox.
+export function ToggleSwitch({
+	checked,
+	onChange,
+	label,
+}: {
+	checked: boolean;
+	onChange: (v: boolean) => void;
+	label: string;
+}) {
+	return (
+		<button
+			type="button"
+			role="switch"
+			aria-checked={checked}
+			onClick={() => onChange(!checked)}
+			className="flex items-center justify-between gap-3 w-full min-h-[44px] py-2 text-left"
+		>
+			<span className="text-[14px] font-medium text-ink">{label}</span>
+			<span
+				className={`relative w-[48px] h-[28px] rounded-full shrink-0 transition-colors ${
+					checked ? "bg-accent" : "bg-border"
+				}`}
+			>
+				<span
+					className={`absolute top-[2px] w-[24px] h-[24px] rounded-full bg-white shadow transition-all ${
+						checked ? "left-[22px]" : "left-[2px]"
+					}`}
+				/>
+			</span>
 		</button>
 	);
 }

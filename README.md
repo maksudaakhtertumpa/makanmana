@@ -1,73 +1,76 @@
 # MakanMana
 
-Halal food finder for **Seri Kembangan, Selangor** (centre 3.03333, 101.71667, radius 3 km).
+**Find food you can trust in Seri Kembangan, with a clear reason for every halal label.**
 
-- **Live:** https://makanmana.makanmana-dev.workers.dev
-- **Dev smoke-test page:** https://makanmana.makanmana-dev.workers.dev/dev (D1 places list + Better Auth sign up / log in)
+Live app: https://makanmana.makanmana-dev.workers.dev
+Built for ILMUcode: Jom Bina (YTL AI Labs) by team **Stack of One**.
 
-## Stack
+## The problem
 
-Next.js (App Router) + TypeScript + Tailwind CSS v4 on Cloudflare Workers (OpenNext adapter),
-Cloudflare D1 (database), Better Auth (email + password only).
+My roommate is a Muslim international student in Seri Kembangan. When she orders on Grab or foodpanda, or searches Google Maps, most restaurants say nothing about halal status. A search for "halal" can even show places that are clearly not halal. She ends up guessing, or ordering from the same few places every day.
 
-**Ask MakanMana AI:** the ILMU API (`https://api.ilmu.ai/v1/chat/completions`, model
-`ilmu-glm-5.3-flash`, OpenAI-compatible). Gemini is an optional fallback
-(`GEMINI_API_KEY`). Set the key yourself — never paste keys in chats or commits:
+## What MakanMana does
+
+Every place shows a halal label **and the reason behind it**:
+
+| Label | What it means | Where it comes from |
+|---|---|---|
+| JAKIM certified | Halal certificate checked | JAKIM Halal Portal (with check date and certificate expiry) or certificate seen in the shop |
+| Muslim-owned | Owner is Muslim, not certified | Owner told us |
+| Pork-free only | No pork; alcohol may be served | Checked by a user |
+| Unverified | Not checked yet | Shown only when the user turns it on, with a warning |
+
+Features:
+- **Home**: checked places first, filters (open now, under RM10, JAKIM only, top rated), cuisine chips, area picker.
+- **Place page**: halal evidence card (source, date checked, certificate valid until), directions (Google Maps, Waze), reviews, report wrong info.
+- **Map**: all places on OpenStreetMap; "See on map" opens the exact restaurant.
+- **Ask MakanMana**: ask in English or Malay ("nasi lemak murah dekat sini"). Answers come only from places in the app, never invented.
+- **Add a place**: users can add places; a JAKIM claim needs a certificate photo or portal link; an admin checks every new place.
+- **Saved lists, reviews, reports, admin review queue.**
+
+## Data (as of 4 Dec 2026)
+
+- About 114 places in Seri Kembangan, Serdang, Taman Equine, Putra Permai and The Mines.
+- About 51 checked one by one on the JAKIM Halal Portal; each shows the check date and certificate expiry.
+- Places from OpenStreetMap stay **Unverified** until someone checks them. Nothing is labelled halal without evidence.
+
+## Real user
+
+My roommate used the app on her Android phone. Her feedback led to same-day fixes:
+- Searching "Dagging" (Malay "daging", misspelled) failed, so I added Malay food words and typo tolerance.
+- The layout broke on her 360px screen, so I fixed it.
+
+## Privacy and safety
+
+- No religious or other sensitive personal data is collected.
+- Location stays in the browser only (never stored on the server); users can pick an area instead of GPS.
+- Ask AI is rate-limited (10 per minute, 100 per day per IP) and search logs store no user ID.
+- Security headers (CSP, X-Frame-Options), upload type checks, admin-only APIs.
+
+## Built with
+
+- **ILMUcode**: all app code was written with ILMUcode (ilmu-glm-5.3).
+- **ILMU API** (`ilmu-glm-5.3-flash`): powers Ask MakanMana.
+- Next.js (App Router, TypeScript), Tailwind CSS v4, Cloudflare Workers (OpenNext), D1, Better Auth, Leaflet.
+
+Other tools and sources (credited):
+- **JAKIM Halal Portal** (halal.gov.my): halal certificate checks.
+- **OpenStreetMap**: place candidates and map tiles, © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/).
+
+## Limits
+
+- Covers Seri Kembangan only for now.
+- Most independent restaurants are still Unverified; labels improve as users add evidence.
+- Halal status can change. Always check the certificate in the shop when unsure.
+
+## Run it yourself
 
 ```bash
-npx wrangler secret put ILMU_API_KEY
+npm install
+npx wrangler secret put ILMU_API_KEY   # your own key; never commit it
+npm run dev                            # local
+npm run deploy                         # Cloudflare Workers
 ```
 
-If the key is missing or the plan expires, Ask still works: it answers with a
-deterministic reply built from the D1 results (nearest places by name).
-
-## Layout
-
-- `migrations/` — D1 migrations: app schema, 5 seed places, Better Auth tables
-- `src/lib/auth.ts` — Better Auth instance (per-request, D1 binding from `getCloudflareContext()`)
-- `src/app/dev/` — temporary smoke-test page (removed when real screens land)
-- `wrangler.jsonc` — worker + D1 binding config
-
-## Data scripts
-
-- `npm run import-places` — load `data/places.csv` into the **local** D1; add
-  `-- --remote` for the **live** database. Rows are matched and updated by
-  `name` (no duplicates). Rows with an empty `halal_status` are skipped.
-- `npm run fetch-candidates` — refresh `data/places-candidates.csv` from
-  OpenStreetMap via the Overpass API (restaurants, fast food, cafes, food
-  courts within 3 km of Seri Kembangan). This file is a **human review list**:
-  every row has `halal_status = unverified`; an OSM `diet:halal` tag only
-  becomes the note "OSM tag: halal". Do **not** import it directly — check the
-  places, set halal status by hand and move them into `data/places.csv`.
-- `npm run delete-demo` — remove the 5 demo sample places (and their reviews,
-  reports, favourites) from the local database; `-- --remote` for live.
-
-**OpenStreetMap credit (ODbL):** candidate places come from
-© OpenStreetMap contributors, available under the
-[Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/).
-Map tiles in the app are © OpenStreetMap contributors.
-
-## Secrets
-
-`BETTER_AUTH_SECRET` is stored as a Cloudflare Worker secret and in local `.dev.vars`
-(gitignored). The AI API key will be added the same way. Never commit secrets.
-
-## R2 photos (one-time setup)
-
-R2 needs to be enabled once in the Cloudflare dashboard (Storage & Databases → R2 —
-free tier, no card charge). Then:
-
-```bash
-npx wrangler r2 bucket create makanmana-media
-```
-
-and uncomment the `r2_buckets` block in `wrangler.jsonc`, then redeploy.
-Until then, photo uploads return a friendly "not ready" error and places show
-drawn plates instead of photos.
-
-## Commands
-
-- `npm run dev` — local dev
-- `npm run preview` — build and run in the real Workers runtime locally
-- `npm run deploy` — build and deploy to workers.dev
-- `npx wrangler d1 migrations apply makanmana-db --remote` — apply migrations
+Database: `npx wrangler d1 migrations apply makanmana-db --remote`.
+Import checked places: `node scripts/import-places.mjs --file data/<file>.csv --remote`.
