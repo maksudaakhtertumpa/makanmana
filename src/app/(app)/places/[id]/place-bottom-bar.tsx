@@ -1,25 +1,61 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Share2, Navigation, Footprints, Car, X, MapPin } from "lucide-react";
-import { walkMinutes, driveMinutes, DIRECTION_LINKS } from "@/lib/geo";
+import { Share2, Navigation, Footprints, Car, X, MapPin, Copy } from "lucide-react";
+import { walkMinutes, driveMinutes, DIRECTION_LINKS, openGrab } from "@/lib/geo";
 
 // P7: phone sticky bottom bar (Share + Get directions sheet) and the laptop
 // sticky side panel (mini map, distance, buttons).
+
+// R2-3: each row is 52px, in a fixed order, in a portal on document.body
+// (z-[2000], above the nav) so no stacking context can trap the sheet.
+function DirectionsRow({
+	href,
+	onClick,
+	icon,
+	label,
+	primary,
+}: {
+	href?: string;
+	onClick?: () => void;
+	icon: React.ReactNode;
+	label: string;
+	primary?: boolean;
+}) {
+	const cls = `h-[52px] rounded-btn text-sm font-semibold flex items-center justify-center gap-2 ${
+		primary ? "bg-accent text-ink shadow-glow" : "bg-surface border border-border text-ink"
+	}`;
+	if (href) {
+		return (
+			<a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+				{icon} {label}
+			</a>
+		);
+	}
+	return (
+		<button type="button" onClick={onClick} className={cls}>
+			{icon} {label}
+		</button>
+	);
+}
 
 export function PlaceBottomBar({
 	placeId,
 	placeName,
 	lat,
 	lng,
+	address,
 }: {
 	placeId: number;
 	placeName: string;
 	lat: number;
 	lng: number;
+	address?: string;
 }) {
 	const [sheet, setSheet] = useState(false);
+	const [copied, setCopied] = useState(false);
 
 	function share() {
 		const url = window.location.href;
@@ -30,6 +66,14 @@ export function PlaceBottomBar({
 			return;
 		}
 		window.open(`https://wa.me/?text=${encodeURIComponent(`${placeName} on MakanMana: ${url}`)}`, "_blank");
+	}
+
+	function copyAddress() {
+		if (address) {
+			navigator.clipboard?.writeText(address).catch(() => {});
+		}
+		setCopied(true);
+		setTimeout(() => setCopied(false), 2000);
 	}
 
 	return (
@@ -51,54 +95,61 @@ export function PlaceBottomBar({
 				</button>
 			</div>
 
-			{sheet && (
-				<div
-					className="fixed inset-0 z-[2000] flex items-end justify-center bg-ink/30"
-					onClick={() => setSheet(false)}
-					role="dialog"
-					aria-modal="true"
-					aria-label="Directions"
-				>
+			{sheet &&
+				createPortal(
 					<div
-						className="bg-surface w-full rounded-t-[30px] p-5 flex flex-col gap-3"
-						onClick={(e) => e.stopPropagation()}
+						className="fixed inset-0 z-[2000] flex items-end justify-center bg-ink/30"
+						onClick={() => setSheet(false)}
+						role="dialog"
+						aria-modal="true"
+						aria-label="Directions"
 					>
-						<div className="flex items-center justify-between">
-							<h2 className="text-[16px] font-bold text-ink">Get directions</h2>
-							<button
-								type="button"
-								onClick={() => setSheet(false)}
-								aria-label="Close"
-								className="w-9 h-9 flex items-center justify-center rounded-full text-muted"
+						<div
+							className="bg-surface w-full rounded-t-[30px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-3 max-h-[85dvh] overflow-y-auto"
+							onClick={(e) => e.stopPropagation()}
+						>
+							<div className="flex items-center justify-between">
+								<h2 className="text-[16px] font-bold text-ink">Get directions</h2>
+								<button
+									type="button"
+									onClick={() => setSheet(false)}
+									aria-label="Close"
+									className="w-9 h-9 flex items-center justify-center rounded-full text-muted"
+								>
+									<X size={18} />
+								</button>
+							</div>
+							<Link
+								href={`/map?place=${placeId}`}
+								className="h-[52px] rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center gap-2"
 							>
-								<X size={18} />
-							</button>
+								<MapPin size={16} className="text-accent-dark" /> See on map
+							</Link>
+							<DirectionsRow
+								href={DIRECTION_LINKS.google(lat, lng)}
+								icon={<MapPin size={16} />}
+								label="Google Maps"
+								primary
+							/>
+							<DirectionsRow
+								href={DIRECTION_LINKS.waze(lat, lng)}
+								icon={<Navigation size={16} />}
+								label="Waze"
+							/>
+							<DirectionsRow
+								onClick={() => openGrab(lat, lng)}
+								icon={<Car size={16} />}
+								label="Grab (app)"
+							/>
+							<DirectionsRow
+								onClick={copyAddress}
+								icon={<Copy size={16} />}
+								label={copied ? "Address copied" : "Copy address"}
+							/>
 						</div>
-						<a
-							href={DIRECTION_LINKS.google(lat, lng)}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="h-12 rounded-btn bg-accent text-ink text-sm font-semibold flex items-center justify-center shadow-glow"
-						>
-							Google Maps
-						</a>
-						<a
-							href={DIRECTION_LINKS.waze(lat, lng)}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center"
-						>
-							Waze
-						</a>
-						<Link
-							href={`/map?place=${placeId}`}
-							className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center gap-2"
-						>
-							<MapPin size={16} className="text-accent-dark" /> See on map
-						</Link>
-					</div>
-				</div>
-			)}
+					</div>,
+					document.body
+				)}
 		</>
 	);
 }
@@ -108,11 +159,13 @@ export function PlaceSidePanel({
 	km,
 	lat,
 	lng,
+	address,
 }: {
 	placeId: number;
 	km: number;
 	lat: number;
 	lng: number;
+	address?: string;
 }) {
 	return (
 		<>
@@ -159,6 +212,22 @@ export function PlaceSidePanel({
 				>
 					Waze
 				</a>
+				<button
+					type="button"
+					onClick={() => openGrab(lat, lng)}
+					className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center gap-2"
+				>
+					<Car size={16} /> Grab (app)
+				</button>
+				{address && (
+					<button
+						type="button"
+						onClick={() => navigator.clipboard?.writeText(address).catch(() => {})}
+						className="h-12 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center justify-center gap-2"
+					>
+						<Copy size={16} /> Copy address
+					</button>
+				)}
 			</div>
 		</>
 	);

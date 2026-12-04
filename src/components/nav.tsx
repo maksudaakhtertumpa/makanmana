@@ -24,6 +24,12 @@ function isActive(pathname: string, href: string) {
 
 export function BottomNav() {
 	const pathname = usePathname();
+	// R2-3: hide on detail pages and forms — the sticky place bar and the
+	// form keyboard need the space, and stacked bars trap sheet buttons.
+	const hide =
+		/^\/places\/[^/]+(\/(review|report))?$/.test(pathname) ||
+		["/add", "/login", "/signup"].includes(pathname);
+	if (hide) return null;
 	return (
 		<nav
 			aria-label="Main navigation"

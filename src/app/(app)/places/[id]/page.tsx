@@ -169,9 +169,16 @@ export default async function PlacePage({
 					) : (
 						<>
 							<p className="text-[13px] text-muted">{b.meaning}</p>
-							{place.address && (
-								<p className="text-[13px] text-ink break-words">{place.address}</p>
-							)}
+					{place.address && (
+						<p className="text-[13px] text-ink break-words text-center">{place.address}</p>
+					)}
+					{/* R2-3: a visible See on map button on phone, under the address */}
+					<Link
+						href={`/map?place=${place.id}`}
+						className="md:hidden h-11 rounded-btn bg-surface border border-border text-ink text-[13px] font-semibold flex items-center justify-center gap-2 mx-2"
+					>
+						<MapPin size={15} className="text-accent-dark" /> See on map
+					</Link>
 							{srcText && (
 								<p className="text-[12px] text-muted">
 									<span className="font-semibold text-ink">Source:</span> {srcText}
@@ -275,7 +282,7 @@ export default async function PlacePage({
 
 			{/* laptop side panel */}
 			<aside className="hidden md:flex flex-col gap-4 w-[340px] shrink-0 sticky top-20 self-start mt-12">
-				<PlaceSidePanel placeId={place.id} km={km} lat={place.lat} lng={place.lng} />
+				<PlaceSidePanel placeId={place.id} km={km} lat={place.lat} lng={place.lng} address={place.address} />
 			</aside>
 		</main>
 
@@ -286,6 +293,7 @@ export default async function PlacePage({
 				placeName={place.name}
 				lat={place.lat}
 				lng={place.lng}
+				address={place.address}
 			/>
 		</div>
 		</div>

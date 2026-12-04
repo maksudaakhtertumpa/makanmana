@@ -51,6 +51,22 @@ export const DIRECTION_LINKS = {
 		`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
 	waze: (lat: number, lng: number) =>
 		`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`,
-	// Grab has no free deep link; hand off to the Grab site.
-	grab: () => `https://www.grab.com/my/`,
+	// R2-3: Grab app deep link; callers fall back to the web booking page.
+	grabApp: (lat: number, lng: number) =>
+		`grab://open?screenType=BOOKING&dropOffLatitude=${lat}&dropOffLongitude=${lng}`,
+	grabWeb: () => `https://www.grab.com/my/transport/`,
 };
+
+// Opens the Grab app via deep link; if it does not open within 800 ms,
+// falls back to the Grab web booking page (R2-3).
+export function openGrab(lat: number, lng: number) {
+	const fallback = setTimeout(() => {
+		window.location.href = DIRECTION_LINKS.grabWeb();
+	}, 800);
+	const clear = () => clearTimeout(fallback);
+	window.addEventListener("pagehide", clear, { once: true });
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState === "hidden") clear();
+	}, { once: true });
+	window.location.href = DIRECTION_LINKS.grabApp(lat, lng);
+}
