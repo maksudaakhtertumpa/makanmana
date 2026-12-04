@@ -48,6 +48,11 @@ export function PlaceRow({ place }: { place: PlaceCardType }) {
 					<HalalBadge status={place.halal_status} />
 					<OpenNow hours={place.opening_hours} />
 				</div>
+				{place.halal_status === "unverified" && (
+					<p className="text-[11px] text-muted mt-1">
+						Not checked yet. Please confirm before eating.
+					</p>
+				)}
 			</div>
 			<ChevronRight size={20} className="text-nav-inactive shrink-0" />
 		</Link>

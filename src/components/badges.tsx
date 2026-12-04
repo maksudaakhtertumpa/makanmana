@@ -1,5 +1,5 @@
 import { badge } from "@/lib/halal";
-import { isOpenNow, formatHours, HOURS_UNKNOWN } from "@/lib/hours";
+import { isOpenNow } from "@/lib/hours";
 import { Star, ShieldCheck, Moon, Utensils, AlertCircle, CircleHelp } from "lucide-react";
 
 // Clear coloured pills with an icon. The halal label is the most important
@@ -25,17 +25,13 @@ export function HalalBadge({ status, className = "" }: { status: string; classNa
 	);
 }
 
+// P3: only show positive "Open now"; unknown hours show nothing (no
+// "Hours not checked" text on cards).
 export function OpenNow({ hours, className = "" }: { hours: string; className?: string }) {
 	const open = isOpenNow(hours);
-	const label = open
-		? "Open now"
-		: hours
-			? `Closed · ${formatHours(hours)}`
-			: HOURS_UNKNOWN;
+	if (!open) return null;
 	return (
-		<span className={`text-[11px] font-medium ${open ? "text-jakim-fg" : "text-muted-2"} ${className}`}>
-			{label}
-		</span>
+		<span className={`text-[11px] font-medium text-jakim-fg ${className}`}>Open now</span>
 	);
 }
 

@@ -10,6 +10,7 @@ import { FoodIcon } from "@/components/food-icon";
 import { CUISINE_GROUPS, cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { LocationPill } from "@/components/location-pill";
+import { HalalLegend } from "@/components/halal-legend";
 import { distanceKm } from "@/lib/geo";
 import { isOpenNow } from "@/lib/hours";
 
@@ -42,6 +43,17 @@ export function HomeClient({
 	}, [places, location]);
 
 	const [showCount, setShowCount] = useState(20);
+	// P3: default lists verified only; "Show unverified" remembered
+	const [showUnverified, setShowUnverified] = useState(true);
+	useEffect(() => {
+		setShowUnverified(localStorage.getItem("makanmana.showUnverified") !== "0");
+	}, []);
+	const toggleUnverified = (v: boolean) => {
+		setShowUnverified(v);
+		try {
+			localStorage.setItem("makanmana.showUnverified", v ? "1" : "0");
+		} catch {}
+	};
 	const [filters, setFilters] = useState<Filters>({
 		q: "",
 		group: "",
@@ -78,6 +90,11 @@ export function HomeClient({
 
 	const filtered = useMemo(() => {
 		return inGroup.filter((p) => {
+			const effectivelyUnverified =
+				p.halal_status === "unverified" ||
+				p.halal_status === "not_halal" ||
+				(p.cert_expiry ? new Date(p.cert_expiry) < new Date() : false);
+			if (!showUnverified && effectivelyUnverified) return false;
 			if (filters.max_price && p.price_level > filters.max_price) return false;
 			if (filters.jakimOnly && p.halal_status !== "jakim") return false;
 			if (filters.open_now && !isOpenNow(p.opening_hours)) return false;
@@ -91,7 +108,7 @@ export function HomeClient({
 			}
 			return true;
 		});
-	}, [inGroup, filters]);
+	}, [inGroup, filters, showUnverified]);
 
 	// Popular: verified places only (jakim, muslim_owned, pork_free), top rated.
 	// Nearby: everything else by distance — so the two sections never repeat.
@@ -261,9 +278,25 @@ export function HomeClient({
 					)}
 
 					<section className="flex flex-col gap-4">
-						<h2 className="text-[18px] font-semibold text-ink">
-							Nearby · {nearbyAll.length} place{nearbyAll.length === 1 ? "" : "s"}
-						</h2>
+						<div className="flex items-center justify-between gap-3 flex-wrap">
+							<h2 className="text-[18px] font-semibold text-ink">
+								Nearby · {nearbyAll.length} place{nearbyAll.length === 1 ? "" : "s"}
+							</h2>
+							<label className="flex items-center gap-2 text-[12px] font-medium text-muted cursor-pointer">
+								<input
+									type="checkbox"
+									checked={showUnverified}
+									onChange={(e) => toggleUnverified(e.target.checked)}
+									className="accent-[#E0A800]"
+								/>
+								Show unverified places
+							</label>
+						</div>
+						{!showUnverified && (
+							<p className="text-[12px] text-muted">
+								Showing checked places only. Unverified places are hidden.
+							</p>
+						)}
 						<PlaceList places={nearby} emptyNote={emptyNote} />
 						{showCount < nearbyAll.length && (
 							<button
@@ -274,6 +307,9 @@ export function HomeClient({
 								Show more ({nearbyAll.length - showCount} left)
 							</button>
 						)}
+						<div className="md:hidden">
+							<HalalLegend collapsible />
+						</div>
 					</section>
 				</>
 			)}

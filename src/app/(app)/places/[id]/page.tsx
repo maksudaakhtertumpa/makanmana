@@ -60,6 +60,9 @@ export default async function PlacePage({
 	const km = distanceKm(AREA_CENTRE.lat, AREA_CENTRE.lng, place.lat, place.lng);
 	const srcText = sourceText(place.status_source);
 	const expired = place.cert_expiry ? new Date(place.cert_expiry) < new Date() : false;
+	// P3: an expired certificate is treated as unverified with an amber note
+	const effectiveStatus =
+		place.halal_status === "jakim" && expired ? "unverified" : place.halal_status;
 	const formatCheckedAt = (s: string) =>
 		new Date(s + (s.length === 10 ? "T00:00:00" : "")).toLocaleDateString("en-MY", {
 			day: "numeric",
@@ -111,11 +114,17 @@ export default async function PlacePage({
 					</div>
 				</div>
 
-				<div className="grid grid-cols-3 gap-2">
-					<Meta icon={<Clock size={16} />} label={formatHours(place.opening_hours) || HOURS_UNKNOWN} />
-					<Meta icon={<UtensilsCrossed size={16} />} label={place.cuisine} />
-					<Meta icon={<MapPin size={16} />} label={priceLabel(place.price_level) || "Price not checked"} />
-				</div>
+				{(formatHours(place.opening_hours) || place.cuisine || priceLabel(place.price_level)) && (
+					<div className="grid grid-cols-3 gap-2">
+						{formatHours(place.opening_hours) && (
+							<Meta icon={<Clock size={16} />} label={formatHours(place.opening_hours)} />
+						)}
+						{place.cuisine && <Meta icon={<UtensilsCrossed size={16} />} label={place.cuisine} />}
+						{priceLabel(place.price_level) && (
+							<Meta icon={<MapPin size={16} />} label={priceLabel(place.price_level)} />
+						)}
+					</div>
+				)}
 
 				{pendingHalalReports >= 3 && (
 					<div className="bg-accent-light rounded-card p-4 text-[13px] text-ink">
@@ -125,7 +134,12 @@ export default async function PlacePage({
 
 				{/* Halal evidence card */}
 				<section className="bg-surface rounded-card shadow-card p-5 flex flex-col gap-2.5">
-					<HalalBadge status={place.halal_status} />
+					<HalalBadge status={effectiveStatus} />
+					{expired && (
+						<p className="text-[12px] font-medium text-[#B45309]">
+							Certificate expired — please check again before eating.
+						</p>
+					)}
 					{place.halal_status === "unverified" ? (
 						<p className="text-[13px] text-muted">
 							We couldn&apos;t verify halal certification for this outlet yet.
