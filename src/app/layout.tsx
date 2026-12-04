@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import "./globals.css";
 
@@ -13,16 +13,17 @@ export const metadata: Metadata = {
 	description:
 		"Halal food finder for Seri Kembangan: honest halal status, map, reviews and plain-words search.",
 	manifest: "/manifest.json",
-	themeColor: "#FCFAF8",
-	viewport: {
-		width: "device-width",
-		initialScale: 1,
-		viewportFit: "cover",
-	},
 	icons: {
 		icon: "/favicon.svg",
 		apple: "/favicon.svg",
 	},
+};
+
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
+	themeColor: "#FEDB71",
 };
 
 export default function RootLayout({
@@ -34,7 +35,6 @@ export default function RootLayout({
 		<html lang="en">
 			<head>
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
-				<meta name="theme-color" content="#FEDB71"></meta>
 			</head>
 			<body className={`${poppins.variable} font-sans antialiased`}>{children}</body>
 		</html>
