@@ -41,7 +41,7 @@ const SUGGESTIONS = [
 const SESSION_KEY = "makanmana.ask.chat";
 
 export function AskClient() {
-	const { location } = useUserLocation();
+	const { location, setManual } = useUserLocation();
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [input, setInput] = useState("");
 	const [thinking, setThinking] = useState(false);
@@ -70,10 +70,21 @@ export function AskClient() {
 		setLastQuestion(q);
 		setThinking(true);
 		try {
-			const lastAi = [...messages].reverse().find(
-				(m) => m.role === "ai" && (m as { filters?: Filters | null }).filters
-				);
-			const last = lastAi ? (lastAi as { filters?: Filters | null }).filters ?? null : null;
+			// R2-8: a fresh question starts fresh; only follow-ups (which/nearest/
+			// cheapest/bare tweaks like "RM20", "near me") reuse the last filters.
+			const isFollowUp =
+				overrideFilters !== undefined ||
+				/\b(which|closest|nearest|cheapest|first|second|cheaper|that one|yang mana|paling|paling dekat|paling murah|mana satu)\b/i.test(q) ||
+				/^(?:rm\s?\d+|\d+|near me|dekat sini|nearby|open now|buka sekarang|jakim( only| sahaja)?)$/i.test(q.trim());
+			const lastAi = isFollowUp
+				? [...messages].reverse().find(
+						(m) => m.role === "ai" && (m as { filters?: Filters | null }).filters
+					)
+				: undefined;
+			const last =
+				lastAi && lastAi.role === "ai"
+					? (lastAi as { filters?: Filters | null }).filters ?? null
+					: null;
 			const res = await fetch("/api/ask", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
@@ -210,7 +221,7 @@ export function AskClient() {
 							)}
 
 							{m.role === "ai" && m.mode === "basic" && (
-								<span className="text-[10px] text-muted-2 px-1">Basic search</span>
+								<span className="text-[10px] text-muted-2 px-1">Keyword search (AI offline)</span>
 							)}
 						</div>
 					)

@@ -7,6 +7,11 @@ import { priceLabel } from "@/lib/geo";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { normaliseQuestion, basicParse, type Filters } from "@/lib/ask";
 
+// R2-8: detect the user's language so replies match (basic parser too)
+function isMalay(q: string): boolean {
+	return /\b(nak|makan|murah|dekat|mana|sini|sekarang|malam|saya|tak|tidak|yang|satu)\b/i.test(q);
+}
+
 export const dynamic = "force-dynamic";
 
 const OFF_TOPIC_REPLY = "I can only help find halal food in MakanMana.";
@@ -125,6 +130,21 @@ export async function POST(req: Request) {
 		results = applyFilters(all, f, { includeUnverified: true }).slice(0, 5);
 	}
 
+	// R2-7: a price filter that finds nothing because prices are UNKNOWN
+	// (not too high) must say so and show the closest places without the
+	// price filter.
+	let pricesUnknown = false;
+	if (results.length === 0 && f.max_price) {
+		const anyMenu = all.some((p) => (p.dishes ?? "") !== "");
+		const relaxed: Filters = { ...f, max_price: null };
+		const relaxedResults = applyFilters(all, relaxed).slice(0, 5);
+		if (relaxedResults.length > 0 && !anyMenu) {
+			pricesUnknown = true;
+			f = relaxed;
+			results = relaxedResults;
+		}
+	}
+
 	// Still nothing within the radius -> widen to 15 km and say so
 	// (only when widening actually finds something).
 	let widened = false;
@@ -158,6 +178,25 @@ export async function POST(req: Request) {
 			: null,
 	}));
 
+	// R2-1/R2-7: the user is far from every place — explain why, offer the area
+	const nearestKm = all.length ? Math.min(...all.map((p) => p.distance_km)) : Infinity;
+	const tooFar = nearestKm > 30;
+	const areaName = "Seri Kembangan";
+	if (tooFar && results.length > 0) {
+		const malay = isMalay(question);
+		const note = malay
+			? `Tiada tempat berhampiran lokasi anda lagi. Ini yang terdekat di ${areaName}.`
+			: `There are no places near you yet. These are the closest ones, in ${areaName}.`;
+		return NextResponse.json({ reply: note, places, filters: f, mode, area: { name: areaName } });
+	}
+	if (tooFar && results.length === 0) {
+		const malay = isMalay(question);
+		const note = malay
+			? `Tiada tempat di kawasan anda dalam MakanMana lagi. Nak terokai ${areaName}?`
+			: `There are no places near your area in MakanMana yet. Want to explore ${areaName}?`;
+		return NextResponse.json({ reply: note, places: [], filters: f, mode, area: { name: areaName } });
+	}
+
 	// Step 3: answer only from those places
 	let reply: string | null = null;
 	if (places.length > 0 && mode === "ai") {
@@ -174,6 +213,14 @@ export async function POST(req: Request) {
 		(p) => p.halal_status === "unverified" || p.halal_status === "not_halal"
 	);
 	const parts = [reply];
+	if (pricesUnknown) {
+		const malay = isMalay(question);
+		parts.push(
+			malay
+				? "Saya belum ada harga untuk tempat-tempat ini. Ini yang terdekat:"
+				: "I don't have prices for these places yet. Here are the closest ones:"
+		);
+	}
 	if (extraNote) parts.push(extraNote);
 	if (searchedUnverified && unverifiedOnly && places.length > 0) {
 		parts.push("These places are not halal-checked yet. Please confirm before eating.");
