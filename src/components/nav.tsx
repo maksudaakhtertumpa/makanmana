@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, MapPin, MessageCircle, Heart, User, UtensilsCrossed } from "lucide-react";
+import { LocationPill } from "@/components/location-pill";
 
 const ITEMS = [
 	{ href: "/", label: "Home", Icon: Home },
@@ -69,6 +70,7 @@ export function TopBar({ userName }: { userName?: string | null }) {
 				</span>
 				<span className="font-bold text-ink text-lg">MakanMana</span>
 			</Link>
+			<LocationPill className="ml-2 hidden lg:flex" />
 			<nav aria-label="Main navigation" className="flex items-center gap-1 ml-4">
 				{ITEMS.map(({ href, label }) => {
 					const active = isActive(pathname, href);

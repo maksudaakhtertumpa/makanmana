@@ -8,6 +8,9 @@ import { PlaceRow, PopularCard, PlaceCardGrid } from "@/components/place-cards";
 import { priceLabel } from "@/lib/geo";
 import { FoodIcon } from "@/components/food-icon";
 import { CUISINE_GROUPS, cuisineGroup, type CuisineGroup } from "@/lib/cuisine";
+import { useUserLocation } from "@/hooks/use-user-location";
+import { LocationPill } from "@/components/location-pill";
+import { distanceKm } from "@/lib/geo";
 import { isOpenNow } from "@/lib/hours";
 
 type Filters = {
@@ -25,6 +28,19 @@ export function HomeClient({
 	places: PlaceCard[];
 	groupCounts: Map<CuisineGroup, number>;
 }) {
+	const { location, tooFar, resetToDefault } = useUserLocation();
+	const [withDistances, setWithDistances] = useState<PlaceCard[]>(places);
+	useEffect(() => {
+		// P4: compute distances on the client after mount to avoid
+		// server/client hydration mismatches
+		setWithDistances(
+			places.map((p) => ({
+				...p,
+				distance_km: distanceKm(location.lat, location.lng, p.lat, p.lng),
+			}))
+		);
+	}, [places, location]);
+
 	const [showCount, setShowCount] = useState(20);
 	const [filters, setFilters] = useState<Filters>({
 		q: "",
@@ -53,11 +69,11 @@ export function HomeClient({
 
 	const inGroup = useMemo(
 		() =>
-			places.filter((p) => {
+			withDistances.filter((p) => {
 				if (!filters.group) return true;
 				return cuisineGroup(p.cuisine) === filters.group;
 			}),
-		[places, filters.group]
+		[withDistances, filters.group]
 	);
 
 	const filtered = useMemo(() => {
@@ -111,7 +127,19 @@ export function HomeClient({
 	return (
 		<div className="flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
 			<header className="flex flex-col gap-3 fade-up">
-				<p className="text-[12px] font-medium text-muted">Seri Kembangan, Selangor</p>
+				<LocationPill />
+				{tooFar && (
+					<div className="bg-accent-light rounded-card p-3 text-[12px] text-ink flex items-center justify-between gap-2">
+						<span>MakanMana covers Seri Kembangan for now</span>
+						<button
+							type="button"
+							onClick={resetToDefault}
+							className="h-8 px-3 rounded-chip bg-accent text-ink text-[12px] font-semibold shrink-0"
+						>
+							Show Seri Kembangan
+						</button>
+					</div>
+				)}
 				<h1 className="text-[28px] leading-[1.2] font-bold tracking-tight text-ink">
 					Let&apos;s find
 					<br />
