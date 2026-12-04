@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Search, Sparkles } from "lucide-react";
+import { Search, Sparkles, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { PlaceCard } from "@/lib/places";
 import { PlaceRow, PopularCard, PlaceCardGrid } from "@/components/place-cards";
@@ -20,6 +20,7 @@ type Filters = {
 	max_price: number;
 	open_now: boolean;
 	jakimOnly: boolean;
+	topRated: boolean;
 };
 
 export function HomeClient({
@@ -30,7 +31,8 @@ export function HomeClient({
 	groupCounts: Map<CuisineGroup, number>;
 }) {
 	const { location, tooFar, resetToDefault } = useUserLocation();
-	const [withDistances, setWithDistances] = useState<PlaceCard[]>(places);
+	const [withDistances, setWithDistances] = useState<PlaceCard[]>([]);
+	const loading = withDistances.length === 0;
 	useEffect(() => {
 		// P4: compute distances on the client after mount to avoid
 		// server/client hydration mismatches
@@ -60,6 +62,7 @@ export function HomeClient({
 		max_price: 0,
 		open_now: false,
 		jakimOnly: false,
+		topRated: false,
 	});
 
 
@@ -97,6 +100,7 @@ export function HomeClient({
 			if (!showUnverified && effectivelyUnverified) return false;
 			if (filters.max_price && p.price_level > filters.max_price) return false;
 			if (filters.jakimOnly && p.halal_status !== "jakim") return false;
+			if (filters.topRated && p.avg_rating < 4) return false;
 			if (filters.open_now && !isOpenNow(p.opening_hours)) return false;
 			if (filters.q) {
 				const q = filters.q.trim().toLowerCase();
@@ -141,9 +145,36 @@ export function HomeClient({
 				? "No places are open right now."
 				: undefined;
 
+	if (loading) {
+		return (
+			<div className="flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
+				{[0, 1, 2, 3, 4, 5].map((i) => (
+					<div key={i} className="bg-surface rounded-card shadow-soft h-24 animate-pulse" />
+				))}
+			</div>
+		);
+	}
+
 	return (
-		<div className="flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
+		<div className="md:grid md:grid-cols-[1fr_360px] md:gap-8 flex flex-col gap-6 px-5 md:px-[4%] max-w-[1280px] w-full mx-auto">
 			<header className="flex flex-col gap-3 fade-up">
+				{/* laptop hero card */}
+				<div className="hidden md:flex bg-accent rounded-card shadow-glow p-6 items-center justify-between gap-4">
+					<div>
+						<h1 className="text-[26px] font-bold text-ink leading-tight">
+							Let&apos;s find halal food <span className="text-ink/70">nearby</span>
+						</h1>
+						<p className="text-[13px] text-ink/80 mt-1">
+							Every place shows why it&apos;s halal. Ask in plain words.
+						</p>
+					</div>
+					<Link
+						href="/ask"
+						className="h-12 px-5 rounded-btn bg-ink text-white text-sm font-semibold flex items-center gap-2 shrink-0 active:scale-[0.97] transition-transform"
+					>
+						<Sparkles size={16} /> Ask MakanMana AI
+					</Link>
+				</div>
 				<LocationPill />
 				{tooFar && (
 					<div className="bg-accent-light rounded-card p-3 text-[12px] text-ink flex items-center justify-between gap-2">
@@ -228,6 +259,36 @@ export function HomeClient({
 				>
 					JAKIM only
 				</button>
+				<button
+					type="button"
+					onClick={() => setFilters({ ...filters, topRated: !filters.topRated })}
+					aria-pressed={filters.topRated}
+					className={`h-10 px-4 rounded-chip text-[13px] font-semibold ${
+						filters.topRated
+							? "bg-accent text-ink shadow-glow"
+							: "bg-accent-light text-ink"
+					}`}
+				>
+					Top rated
+				</button>
+				{(filters.q || filters.group || filters.max_price || filters.open_now || filters.jakimOnly || filters.topRated) && (
+					<button
+						type="button"
+						onClick={() =>
+							setFilters({
+								q: "",
+								group: "",
+								max_price: 0,
+								open_now: false,
+								jakimOnly: false,
+								topRated: false,
+							})
+						}
+						className="h-10 px-4 rounded-chip bg-surface border border-border text-muted text-[13px] font-semibold"
+					>
+						Clear
+					</button>
+				)}
 			</div>
 
 			<section className="flex flex-col gap-4">
@@ -313,6 +374,21 @@ export function HomeClient({
 					</section>
 				</>
 			)}
+			{/* laptop sticky right column */}
+			<aside className="hidden md:flex flex-col gap-4 sticky top-20 self-start">
+				<Link
+					href="/map"
+					className="relative block h-[240px] rounded-card shadow-card bg-map overflow-hidden"
+				>
+					<span className="absolute inset-0 flex items-center justify-center">
+						<MapPin size={40} className="text-accent-dark" />
+					</span>
+					<span className="absolute bottom-3 inset-x-3 h-10 rounded-btn bg-surface shadow-soft text-ink text-sm font-semibold flex items-center justify-center">
+						Open full map
+					</span>
+				</Link>
+				<HalalLegend />
+			</aside>
 		</div>
 	);
 }
