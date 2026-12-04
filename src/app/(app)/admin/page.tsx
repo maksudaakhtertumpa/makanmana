@@ -10,18 +10,8 @@ export const metadata = { title: "Admin · MakanMana" };
 export default async function AdminPage() {
 	const user = await getSessionUser();
 	if (!user) redirect("/login?next=/admin");
-	if (user.role !== "admin") {
-		return (
-			<main className="flex-1 flex items-center justify-center p-5">
-				<div className="bg-surface rounded-card shadow-card p-8 text-center max-w-sm">
-					<h1 className="text-[18px] font-bold text-ink">Admin only</h1>
-					<p className="text-[13px] text-muted mt-1">
-						Your account does not have admin access. Ask the owner to set it in the database.
-					</p>
-				</div>
-			</main>
-		);
-	}
+	// T12: non-admins land on Home; no "set it in the database" message
+	if (user.role !== "admin") redirect("/");
 
 	const db = await getDB();
 

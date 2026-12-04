@@ -9,6 +9,7 @@ export type SessionUser = {
 	email: string;
 	role: string;
 	language?: string;
+	createdAt?: string;
 };
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -22,6 +23,11 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 		email: session.user.email,
 		role: (session.user as { role?: string }).role ?? "user",
 		language: (session.user as { language?: string }).language,
+		createdAt: (session.user as unknown as { createdAt?: string | Date }).createdAt
+			? new Date(
+					(session.user as unknown as { createdAt: string | Date }).createdAt
+				).toISOString()
+			: undefined,
 	};
 }
 

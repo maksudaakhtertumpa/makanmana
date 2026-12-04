@@ -27,9 +27,9 @@ export default async function ReviewPage({
 
 	const db = await getDB();
 	const existing = await db
-		.prepare(`SELECT rating, text FROM reviews WHERE place_id = ? AND user_id = ?`)
+		.prepare(`SELECT id, rating, text FROM reviews WHERE place_id = ? AND user_id = ?`)
 		.bind(placeId, user.id)
-		.first<{ rating: number; text: string }>();
+		.first<{ id: number; rating: number; text: string }>();
 
 	return (
 		<div className="min-h-screen flex flex-col pb-[100px] md:pb-0">
@@ -62,6 +62,7 @@ export default async function ReviewPage({
 					placeId={placeId}
 					initialRating={existing?.rating ?? 0}
 					initialText={existing?.text ?? ""}
+					existingId={existing?.id ?? null}
 				/>
 			</main>
 		</div>

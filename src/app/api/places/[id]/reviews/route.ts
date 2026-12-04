@@ -77,3 +77,37 @@ export async function POST(
 
 	return NextResponse.json({ ok: true });
 }
+
+// Delete the caller's own review for this place, then recalc the aggregate.
+export async function DELETE(
+	_req: Request,
+	{ params }: { params: Promise<{ id: string }> }
+) {
+	const user = await getSessionUser();
+	if (!user) return NextResponse.json({ error: "Please log in." }, { status: 401 });
+
+	const { id } = await params;
+	const placeId = parseInt(id, 10);
+	if (Number.isNaN(placeId)) {
+		return NextResponse.json({ error: "Unknown place." }, { status: 400 });
+	}
+
+	const db = await getDB();
+	const res = await db
+		.prepare(`DELETE FROM reviews WHERE place_id = ? AND user_id = ?`)
+		.bind(placeId, user.id)
+		.run();
+	if (!res.meta.changes) {
+		return NextResponse.json({ error: "No review to delete." }, { status: 404 });
+	}
+	await db
+		.prepare(
+			`UPDATE places SET
+				avg_rating = (SELECT ROUND(AVG(rating), 1) FROM reviews WHERE place_id = ? AND hidden = 0),
+				review_count = (SELECT COUNT(*) FROM reviews WHERE place_id = ? AND hidden = 0)
+			 WHERE id = ?`
+		)
+		.bind(placeId, placeId, placeId)
+		.run();
+	return NextResponse.json({ ok: true });
+}

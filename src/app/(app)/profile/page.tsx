@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { getSessionUser, getDB } from "@/lib/server";
 import { LogoutButton } from "./logout-button";
+import { DeleteAccount } from "./delete-account";
 import { Background } from "@/components/background";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +29,18 @@ export default async function ProfilePage() {
 		.prepare(
 			`SELECT
 				(SELECT COUNT(*) FROM reviews WHERE user_id = ?1 AND hidden = 0) AS reviews,
-				(SELECT COUNT(*) FROM favourites WHERE user_id = ?1) AS saved`
+				(SELECT COUNT(*) FROM favourites WHERE user_id = ?1) AS saved,
+				(SELECT COUNT(*) FROM places WHERE created_by = ?1) AS added`
 		)
 		.bind(user.id)
-		.first<{ reviews: number; saved: number }>();
+		.first<{ reviews: number; saved: number; added: number }>();
+
+	const memberSince = user.createdAt
+		? new Date(user.createdAt + (user.createdAt.length === 10 ? "T00:00:00" : "")).toLocaleDateString(
+				"en-MY",
+				{ month: "short", year: "numeric" }
+			)
+		: null;
 
 	const myReviews = (
 		await db
@@ -57,26 +66,35 @@ export default async function ProfilePage() {
 
 			<main className="max-w-[1280px] mx-auto w-full px-5 md:px-[4%] -mt-12 flex flex-col gap-5 relative z-10">
 				<section className="bg-surface rounded-card shadow-card p-5 flex flex-col gap-3 fade-up">
-					<div className="flex items-center gap-4">
-						<div className="w-16 h-16 rounded-full bg-accent-light text-ink text-2xl font-bold flex items-center justify-center">
-							{user.name.charAt(0).toUpperCase()}
-						</div>
-						<div className="min-w-0">
-							<h2 className="text-[18px] font-semibold text-ink truncate">{user.name}</h2>
-							<p className="text-[12px] text-muted truncate">{user.email}</p>
-							<p className="text-[11px] text-muted-2">Member · MakanMana Seri Kembangan</p>
-						</div>
+				<div className="flex items-center gap-4">
+					<div className="w-16 h-16 rounded-full bg-accent-light text-ink text-2xl font-bold flex items-center justify-center">
+						{user.name.charAt(0).toUpperCase()}
 					</div>
-					<div className="grid grid-cols-2 gap-3">
-						<div className="bg-bg rounded-chip p-3 flex items-center gap-2">
-							<Star size={16} className="text-accent-dark" />
-							<span className="text-[13px] font-semibold text-ink">{counts?.reviews ?? 0} reviews</span>
-						</div>
-						<div className="bg-bg rounded-chip p-3 flex items-center gap-2">
-							<Heart size={16} className="text-favourite" />
-							<span className="text-[13px] font-semibold text-ink">{counts?.saved ?? 0} saved</span>
-						</div>
+					<div className="min-w-0">
+						<h2 className="text-[18px] font-semibold text-ink truncate">{user.name}</h2>
+						<p className="text-[12px] text-muted truncate">{user.email}</p>
+						{memberSince && (
+							<p className="text-[11px] text-muted-2">Member since {memberSince}</p>
+						)}
 					</div>
+				</div>
+				<div className="grid grid-cols-3 gap-3">
+					<div className="bg-bg rounded-chip p-3 flex flex-col items-center gap-0.5">
+						<Star size={16} className="text-accent-dark" />
+						<span className="text-[13px] font-semibold text-ink">{counts?.reviews ?? 0}</span>
+						<span className="text-[10px] text-muted-2">reviews</span>
+					</div>
+					<div className="bg-bg rounded-chip p-3 flex flex-col items-center gap-0.5">
+						<Plus size={16} className="text-accent-dark" />
+						<span className="text-[13px] font-semibold text-ink">{counts?.added ?? 0}</span>
+						<span className="text-[10px] text-muted-2">places added</span>
+					</div>
+					<div className="bg-bg rounded-chip p-3 flex flex-col items-center gap-0.5">
+						<Heart size={16} className="text-favourite" />
+						<span className="text-[13px] font-semibold text-ink">{counts?.saved ?? 0}</span>
+						<span className="text-[10px] text-muted-2">saved</span>
+					</div>
+				</div>
 				</section>
 
 				<section className="flex flex-col gap-2">
@@ -114,10 +132,10 @@ export default async function ProfilePage() {
 					</section>
 				)}
 
-				<section className="flex flex-col gap-2 pt-2">
-					<LogoutButton />
-					<DeleteAccountButton />
-				</section>
+			<section className="flex flex-col gap-2 pt-2">
+				<LogoutButton />
+				<DeleteAccount />
+			</section>
 			</main>
 		</div>
 	);
@@ -133,19 +151,5 @@ function MenuItem({ href, icon, label }: { href: string; icon: React.ReactNode; 
 			<span className="text-sm font-medium text-ink flex-1">{label}</span>
 			<ChevronRight size={18} className="text-nav-inactive" />
 		</Link>
-	);
-}
-
-function DeleteAccountButton() {
-	return (
-		<form action="/api/account/delete" method="post">
-			<button
-				type="submit"
-				className="w-full bg-surface rounded-card shadow-soft h-[52px] px-4 flex items-center gap-3 text-danger active:scale-[0.97] transition-transform"
-			>
-				<Trash2 size={20} />
-				<span className="text-sm font-medium">Delete account</span>
-			</button>
-		</form>
 	);
 }

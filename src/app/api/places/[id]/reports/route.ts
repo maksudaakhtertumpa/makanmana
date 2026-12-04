@@ -24,6 +24,22 @@ export async function POST(
 	}
 
 	const db = await getDB();
+
+	// one pending report per user per reason per place (T12)
+	const dup = await db
+		.prepare(
+			`SELECT 1 AS x FROM reports
+			 WHERE place_id = ? AND user_id = ? AND reason = ? AND status = 'pending'`
+		)
+		.bind(placeId, user.id, body.reason)
+		.first();
+	if (dup) {
+		return NextResponse.json(
+			{ error: "You already reported this. We'll check it soon." },
+			{ status: 409 }
+		);
+	}
+
 	await db
 		.prepare(
 			`INSERT INTO reports (place_id, user_id, reason, note, status) VALUES (?, ?, ?, ?, 'pending')`

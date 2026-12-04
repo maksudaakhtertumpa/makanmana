@@ -1,21 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, MapPin } from "lucide-react";
-import { AREA_CENTRE } from "@/lib/geo";
+import { FoodIcon } from "@/components/food-icon";
 import { useGeo } from "@/hooks/use-geo";
+import { useUserLocation } from "@/hooks/use-user-location";
+import { useToast } from "@/components/ui";
 
 const PinPicker = dynamic(() => import("./pin-picker"), {
 	ssr: false,
 	loading: () => <div className="w-full h-[220px] bg-map rounded-card" />,
 });
 
-// D3: normal users cannot claim JAKIM directly — that needs evidence and
-// admin approval. muslim_owned wording follows the review guidance.
+// O8: halal options — a JAKIM claim needs evidence; "Not sure" maps to
+// unverified. "Not halal" stays available (O3).
 const STATUSES = [
-	{ value: "unverified", label: "Unverified", hint: "Let the admin check" },
+	{ value: "unverified", label: "Not sure / Unverified", hint: "Let the admin check" },
 	{ value: "muslim_owned", label: "Muslim-owned (I know the owner)", hint: "The owner is Muslim" },
 	{ value: "pork_free", label: "Pork-free only", hint: "No pork on the menu" },
 	{ value: "not_halal", label: "Not halal", hint: "Serves pork or alcohol" },
@@ -24,6 +27,9 @@ const STATUSES = [
 export function AddPlaceForm() {
 	const router = useRouter();
 	const { coords, locate, locating } = useGeo();
+	const toast = useToast();
+	// O8: the pin starts at the user's chosen location (default Seri Kembangan)
+	const { location } = useUserLocation();
 	const [name, setName] = useState("");
 	const [address, setAddress] = useState("");
 	const [cuisine, setCuisine] = useState("");
@@ -34,9 +40,15 @@ export function AddPlaceForm() {
 	const [jakimLink, setJakimLink] = useState("");
 	const [jakimClaim, setJakimClaim] = useState(false);
 	const [jakimError, setJakimError] = useState("");
-	const [pin, setPin] = useState({ lat: AREA_CENTRE.lat, lng: AREA_CENTRE.lng });
+	const [pin, setPin] = useState({ lat: location.lat, lng: location.lng });
 	const [error, setError] = useState("");
 	const [sending, setSending] = useState(false);
+	const [done, setDone] = useState(false);
+
+	// keep the pin in step if the user changes area later
+	useEffect(() => {
+		setPin({ lat: location.lat, lng: location.lng });
+	}, [location.lat, location.lng]);
 
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
@@ -66,12 +78,44 @@ export function AddPlaceForm() {
 		const res = await fetch("/api/places", { method: "POST", body });
 		setSending(false);
 		if (res.ok) {
-			router.push("/");
+			setDone(true);
+			toast("Thanks! An admin will check it soon.");
 			router.refresh();
 		} else {
-			const data = (await res.json().catch(() => ({}))) as { error?: string };
-			setError(data.error ?? "Could not submit the place. Try again.");
+			const data = (await res.json().catch(() => ({}))) as { error?: string; place_id?: number };
+			if (data.place_id) {
+				setError(
+					`This place may already exist: /places/${data.place_id}. Check it before submitting again.`
+				);
+			} else {
+				setError(data.error ?? "Could not submit the place. Try again.");
+			}
 		}
+	}
+
+	if (done) {
+		return (
+			<div className="flex flex-col items-center gap-4 py-10 text-center fade-up">
+				<div className="float">
+					<FoodIcon name={name} cuisine={cuisine} size={48} />
+				</div>
+				<h2 className="text-[20px] font-bold text-ink">Thanks! An admin will check it soon.</h2>
+				<div className="flex gap-2">
+					<Link
+						href="/profile"
+						className="h-12 px-5 rounded-btn bg-surface border border-border text-ink text-sm font-semibold flex items-center"
+					>
+						See my contributions
+					</Link>
+					<Link
+						href="/"
+						className="h-12 px-5 rounded-btn bg-accent text-ink text-sm font-semibold flex items-center shadow-glow"
+					>
+						Back to Home
+					</Link>
+				</div>
+			</div>
+		);
 	}
 
 	return (

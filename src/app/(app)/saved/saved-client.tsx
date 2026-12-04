@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import Link from "next/link";
 import { PlaceCardGrid } from "@/components/place-cards";
+import { EmptyState } from "@/components/ui";
 import type { PlaceCard } from "@/lib/places";
 
 export function SavedClient({ places }: { places: (PlaceCard & { list_name: string })[] }) {
@@ -37,10 +38,9 @@ export function SavedClient({ places }: { places: (PlaceCard & { list_name: stri
 				<button
 					type="button"
 					onClick={() => setNewListOpen(true)}
-					aria-label="New list"
-					className="w-11 h-11 rounded-full bg-surface shadow-soft flex items-center justify-center text-ink active:scale-[0.97] transition-transform"
+					className="text-[13px] font-semibold text-accent-dark"
 				>
-					<Plus size={20} />
+					+ New list
 				</button>
 			</header>
 
@@ -83,11 +83,19 @@ export function SavedClient({ places }: { places: (PlaceCard & { list_name: stri
 			</div>
 
 			{shown.length === 0 ? (
-				<div className="bg-surface rounded-card shadow-card p-8 text-center">
-					<p className="text-muted text-sm">
-						Nothing saved in this list yet. Tap the heart on a place to save it.
-					</p>
-				</div>
+				<EmptyState
+					title={active === lists[0] ? "No saved places yet" : `Nothing in ${active} yet`}
+					text="Tap the heart on any place to save it here."
+					actions={[
+						<Link
+							key="find"
+							href="/"
+							className="h-11 px-5 rounded-btn bg-accent text-ink text-[13px] font-semibold flex items-center shadow-glow"
+						>
+							Find places
+						</Link>,
+					]}
+				/>
 			) : (
 				<div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
 					{shown.map((p) => (

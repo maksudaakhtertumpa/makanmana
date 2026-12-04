@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui";
 
 export function ReportForm({
 	placeId,
@@ -11,6 +12,7 @@ export function ReportForm({
 	reasons: { value: string; label: string }[];
 }) {
 	const router = useRouter();
+	const toast = useToast();
 	const [reason, setReason] = useState("");
 	const [note, setNote] = useState("");
 	const [error, setError] = useState("");
@@ -31,8 +33,12 @@ export function ReportForm({
 		});
 		setSending(false);
 		if (res.ok) {
+			toast("Report sent. Thank you!");
 			router.push(`/places/${placeId}`);
 			router.refresh();
+		} else if (res.status === 409) {
+			toast("You already reported this. We'll check it soon.");
+			router.push(`/places/${placeId}`);
 		} else {
 			const data = (await res.json().catch(() => ({}))) as { error?: string };
 			setError(data.error ?? "Could not send the report. Try again.");

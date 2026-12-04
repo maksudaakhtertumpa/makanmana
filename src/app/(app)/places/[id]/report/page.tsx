@@ -61,8 +61,7 @@ export default async function ReportPage({
 				<div className="bg-accent-light rounded-card p-4 flex gap-2 items-start">
 					<Info size={16} className="text-accent-dark mt-0.5 shrink-0" />
 					<p className="text-[12px] text-ink">
-						The place keeps its label until the admin checks your report. With 3 or more
-						pending halal reports, the place shows a "Being checked" note.
+						Thanks for keeping MakanMana honest. An admin will check this.
 					</p>
 				</div>
 
