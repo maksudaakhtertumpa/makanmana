@@ -1,0 +1,17 @@
+{
+	"name": "MakanMana",
+	"short_name": "MakanMana",
+	"description": "Halal food you can trust: honest halal status, map, reviews and plain-words search.",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#FCFAF8",
+	"theme_color": "#FEDB71",
+	"icons": [
+		{
+			"src": "/favicon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "any"
+		}
+	]
+}
