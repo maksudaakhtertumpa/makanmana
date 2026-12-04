@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { badge } from "@/lib/halal";
 import { isOpenNow } from "@/lib/hours";
 import { Star, ShieldCheck, Moon, Utensils, AlertCircle, CircleHelp } from "lucide-react";
@@ -25,11 +28,14 @@ export function HalalBadge({ status, className = "" }: { status: string; classNa
 	);
 }
 
-// P3: only show positive "Open now"; unknown hours show nothing (no
-// "Hours not checked" text on cards).
+// P4: render nothing until mounted, then evaluate open-now on the client
+// clock only — the server and client can disagree (timezone/time drift),
+// which caused hydration mismatches.
 export function OpenNow({ hours, className = "" }: { hours: string; className?: string }) {
-	const open = isOpenNow(hours);
-	if (!open) return null;
+	const [mounted, setMounted] = useState(false);
+	useEffect(() => setMounted(true), []);
+	if (!mounted) return null;
+	if (!isOpenNow(hours)) return null;
 	return (
 		<span className={`text-[11px] font-medium text-jakim-fg ${className}`}>Open now</span>
 	);
