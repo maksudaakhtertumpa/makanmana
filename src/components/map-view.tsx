@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import "leaflet.markercluster";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import type { PlaceCard } from "@/lib/places";
 import { badge } from "@/lib/halal";
@@ -123,45 +122,99 @@ export default function MapView({
 	const divRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<L.Map | null>(null);
 	const pinsRef = useRef<Map<number, L.Marker>>(new Map());
-	const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+	const clusterRef = useRef<L.MarkerClusterGroup | L.LayerGroup | null>(null);
 	const routeRef = useRef<L.Polyline | null>(null);
 
 	useEffect(() => {
 		if (!divRef.current || mapRef.current) return;
-		const map = L.map(divRef.current, {
-			center: [centre.lat, centre.lng],
-			zoom: 15,
-			zoomControl: false,
-			attributionControl: true,
-		});
-		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-			maxZoom: 19,
-			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-		}).addTo(map);
-		// T9: grey-tiles fix — re-measure after mount, on resize and on
-		// orientation change so Leaflet knows the real container size.
-		const remeasure = () => map.invalidateSize();
-		requestAnimationFrame(remeasure);
-		const ro = new ResizeObserver(remeasure);
-		ro.observe(divRef.current);
-		window.addEventListener("orientationchange", remeasure);
-		// zoom buttons bottom-right on tablet/laptop only
-		if (window.innerWidth >= 768) {
-			L.control.zoom({ position: "bottomright" }).addTo(map);
+		let ro: ResizeObserver | null = null;
+		let disposed = false;
+		let remeasure: () => void = () => {};
+
+		// leaflet.markercluster 2.x is a pure ES module: it exports the
+		// MarkerClusterGroup class rather than patching a global L, so import
+		// the class directly. Fall back to a plain layer group if the plugin
+		// fails to load — never crash the page.
+		(window as unknown as { L?: typeof L }).L = L;
+		let cluster: L.LayerGroup = L.layerGroup();
+		const clusterReady = import("leaflet.markercluster")
+			.catch(() => {
+				// plugin failed to load; plain layer group is already in place
+			})
+			.then((mod) => {
+				if (disposed) return;
+				const MC = mod?.MarkerClusterGroup;
+				if (typeof MC !== "function") return;
+				const group = new MC({
+					spiderfyOnMaxZoom: true,
+					showCoverageOnHover: false,
+					maxClusterRadius: 40,
+				}) as unknown as L.LayerGroup;
+				// also honour the legacy global-function plugin shape
+				const fromGlobal =
+					typeof (L as unknown as { markerClusterGroup?: unknown }).markerClusterGroup === "function"
+						? (
+								L as unknown as {
+									markerClusterGroup: (o: Record<string, unknown>) => L.LayerGroup;
+								}
+							).markerClusterGroup({
+								spiderfyOnMaxZoom: true,
+								showCoverageOnHover: false,
+								maxClusterRadius: 40,
+							})
+						: null;
+				const chosen = fromGlobal ?? group;
+				// move any already-drawn pins into the cluster
+				for (const marker of pinsRef.current.values()) {
+					cluster.removeLayer(marker);
+					chosen.addLayer(marker);
+				}
+				cluster = chosen;
+				clusterRef.current = chosen;
+				if (mapRef.current) chosen.addTo(mapRef.current);
+			});
+
+		try {
+			const map = L.map(divRef.current, {
+				center: [centre.lat, centre.lng],
+				zoom: 15,
+				zoomControl: false,
+				attributionControl: true,
+			});
+			L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+				maxZoom: 19,
+				attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+			}).addTo(map);
+			// T9: grey-tiles fix — re-measure after mount, on resize and on
+			// orientation change so Leaflet knows the real container size.
+			remeasure = () => map.invalidateSize();
+			requestAnimationFrame(remeasure);
+			ro = new ResizeObserver(remeasure);
+			ro.observe(divRef.current);
+			window.addEventListener("orientationchange", remeasure);
+			// zoom buttons bottom-right on tablet/laptop only
+			if (window.innerWidth >= 768) {
+				L.control.zoom({ position: "bottomright" }).addTo(map);
+			}
+			cluster.addTo(map);
+			clusterRef.current = cluster;
+			mapRef.current = map;
+		} catch (e) {
+			// a map error must never take down the whole page
+			console.error("[MapView] init failed", e);
+			clusterReady.catch(() => {});
+			return;
 		}
-		// R2-8: clustering so overlapping pins spread out on tap
-		const cluster = L.markerClusterGroup({
-			showCoverageOnHover: false,
-			spiderfyOnMaxZoom: true,
-			maxClusterRadius: 40,
-		});
-		cluster.addTo(map);
-		clusterRef.current = cluster;
-		mapRef.current = map;
+
 		return () => {
-			ro.disconnect();
+			disposed = true;
+			ro?.disconnect();
 			window.removeEventListener("orientationchange", remeasure);
-			map.remove();
+			try {
+				mapRef.current?.remove();
+			} catch {
+				// already gone
+			}
 			mapRef.current = null;
 			pinsRef.current.clear();
 			clusterRef.current = null;
