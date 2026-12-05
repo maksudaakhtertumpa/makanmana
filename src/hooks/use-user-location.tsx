@@ -23,6 +23,13 @@ export const DEFAULT_LOCATION: ChosenLocation = {
 const STORAGE_KEY = "makanmana.location";
 const RECENT_KEY = "makanmana.recent-areas";
 
+// Privacy: GPS coordinates are rounded to 3 decimals (~100 m) before being
+// sent to /api/geocode/reverse or saved — exact user coordinates never leave
+// the geolocation callback.
+function rounded(lat: number, lng: number) {
+	return { lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)) };
+}
+
 type LocationCtx = {
 	location: ChosenLocation;
 	recent: ChosenLocation[];
@@ -108,7 +115,7 @@ export function UserLocationProvider({ children }: { children: ReactNode }) {
 		setLocating(true);
 		navigator.geolocation.getCurrentPosition(
 			(pos) => {
-				const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+				const pt = rounded(pos.coords.latitude, pos.coords.longitude);
 				setCoords(pt);
 				setLocating(false);
 				// label via reverse geocode, best-effort
@@ -140,7 +147,7 @@ export function UserLocationProvider({ children }: { children: ReactNode }) {
 			setLocating(true);
 			navigator.geolocation.getCurrentPosition(
 				(pos) => {
-					const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+					const pt = rounded(pos.coords.latitude, pos.coords.longitude);
 					setCoords(pt);
 					setLocating(false);
 					fetch(`/api/geocode/reverse?lat=${pt.lat}&lng=${pt.lng}`)

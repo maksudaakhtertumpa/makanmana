@@ -16,7 +16,7 @@ type AskPlace = {
 	dish_match: string | null;
 	distance_km: number;
 	halal_status: string;
-	price: string;
+	price_min: number | null;
 	open_label: string | null;
 };
 
@@ -140,7 +140,7 @@ export function AskClient() {
 				</span>
 				<div className="min-w-0">
 					<h1 className="text-[16px] font-semibold text-ink leading-tight">Ask MakanMana</h1>
-					<p className="text-[11px] text-muted">Answers only from checked places</p>
+					<p className="text-[11px] text-muted">Answers only from places in MakanMana</p>
 				</div>
 				<div className="ml-auto flex items-center gap-2">
 					<LocationPill />
@@ -188,7 +188,7 @@ export function AskClient() {
 								</div>
 							) : (
 								<div className="bg-surface shadow-soft rounded-[20px_20px_20px_6px] px-4 py-3 text-sm text-[#3A3348] fade-up">
-									{m.text}
+									<ReplyText text={m.text} />
 								</div>
 							)}
 
@@ -272,6 +272,34 @@ export function AskClient() {
 	);
 }
 
+function ReplyText({ text }: { text: string }) {
+	// Render the light markdown the model may emit: **bold**, line breaks and
+	// numbered lists. Text nodes are rendered as strings, never as HTML.
+	const blocks = text.split(/\n/);
+	return (
+		<div className="flex flex-col gap-1">
+			{blocks.map((line, li) => {
+				const trimmed = line.trim();
+				const listMatch = trimmed.match(/^(\d+)[.)]\s+(.*)$/);
+				const content = listMatch ? listMatch[2] : trimmed;
+				if (!content) return <span key={li} className="h-1" />;
+				return (
+					<p key={li} className={listMatch ? "pl-4 flex gap-1.5" : ""}>
+						{listMatch && <span className="font-semibold shrink-0">{listMatch[1]}.</span>}
+						{content.split(/(\*\*[^*]+\*\*)/g).map((part, pi) =>
+							part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+								<strong key={pi}>{part.slice(2, -2)}</strong>
+							) : (
+								<span key={pi}>{part}</span>
+							)
+						)}
+					</p>
+				);
+			})}
+		</div>
+	);
+}
+
 function PlaceMiniCard({ place }: { place: AskPlace }) {
 	return (
 		<div className="bg-surface rounded-[20px] shadow-soft p-2.5 flex gap-3 items-center fade-up">
@@ -282,7 +310,6 @@ function PlaceMiniCard({ place }: { place: AskPlace }) {
 					{[
 						`${place.distance_km.toFixed(1)} km`,
 						place.dish_match,
-						place.price,
 						place.open_label,
 					]
 						.filter(Boolean)

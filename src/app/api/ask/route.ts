@@ -3,7 +3,6 @@ import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { listPlaces } from "@/lib/places";
 import { cuisineGroup } from "@/lib/cuisine";
 import { isOpenNow, formatHours } from "@/lib/hours";
-import { priceLabel } from "@/lib/geo";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { normaliseQuestion, basicParse, type Filters } from "@/lib/ask";
 
@@ -31,7 +30,7 @@ Supper/late night -> needs ["late"]. "the first/second one" -> ref_index 0/1.
 For follow-ups, start from LAST_FILTERS and change only what the user changed. A bare number or "RM<number>" (e.g. "20") is a new max_price. "near me"/"open now"/"jakim" alone each update only that one field. If the question is not about food/places -> intent "off_topic".
 If it is too vague to search (e.g. "hungry") -> intent "clarify" and a short clarify_question. No markdown, no commentary.`;
 
-const ANSWER = `You are MakanMana's friendly halal food helper. Use ONLY the places in <places>. Never mention any place, dish, price, opening hour or halal status that is not in <places>. Reply in the user's language (English or Malay), 1-3 short sentences. For each pick give a short reason: halal level, distance, the matching dish and price if given, open status. If something is unknown, say so. If <places> is empty, say nothing matched and suggest ONE change (wider area, any halal status, or no price limit).`;
+const ANSWER = `You are MakanMana's friendly halal food helper. Use ONLY the places in <places>. Never mention any place, dish, price, opening hour or halal status that is not in <places>. Reply in the user's language (English or Malay), 1-3 short sentences. For each pick give a short reason: halal level, distance, the matching dish and price if given, open status. If something is unknown, say so. If <places> is empty, say nothing matched and suggest ONE change (wider area, any halal status, or no price limit). Write PLAIN TEXT only: no markdown, no ** bold, no bullet points — sentences separated by full stops.`;
 
 type AskPlace = {
 	id: number;
@@ -40,7 +39,7 @@ type AskPlace = {
 	dish_match: string | null;
 	distance_km: number;
 	halal_status: string;
-	price: string;
+	price_min: number | null;
 	open_label: string | null;
 };
 
@@ -118,8 +117,16 @@ export async function POST(req: Request) {
 	}
 
 	// Step 2: search our places with the filters
+	const db = await getDB();
 	const all = await listPlaces({ lat, lng, limit: 500 });
-	const verified = applyFilters(all, f);
+	// Live menu prices (max_price is RM, so matching uses real dish prices,
+	// not the coarse price_level).
+	const menu: { place_id: number; name: string; price: number }[] = (
+		await db
+			.prepare(`SELECT place_id, name, price FROM menu_items WHERE status = 'live' AND price IS NOT NULL`)
+			.all<{ place_id: number; name: string; price: number }>()
+	).results ?? [];
+	const verified = applyFilters(all, f, { menu });
 	let results = verified.slice(0, 5);
 	let extraNote: string | null = null;
 
@@ -127,7 +134,7 @@ export async function POST(req: Request) {
 	let searchedUnverified = false;
 	if (results.length === 0) {
 		searchedUnverified = true;
-		results = applyFilters(all, f, { includeUnverified: true }).slice(0, 5);
+		results = applyFilters(all, f, { includeUnverified: true, menu }).slice(0, 5);
 	}
 
 	// R2-7: a price filter that finds nothing because prices are UNKNOWN
@@ -135,16 +142,16 @@ export async function POST(req: Request) {
 	// price filter.
 	let pricesUnknown = false;
 	if (results.length === 0 && f.max_price) {
-		// prices are unknown (price_level 0 = unknown), not too high
-		const anyKnownPrice = all.some((p) => p.price_level > 0);
+		// no live menu prices anywhere -> the price filter can never match
+		const anyKnownPrice = menu.length > 0;
 		const relaxed: Filters = { ...f, max_price: null };
-		let relaxedResults = applyFilters(all, relaxed).slice(0, 5);
+		let relaxedResults = applyFilters(all, relaxed, { menu }).slice(0, 5);
 		if (relaxedResults.length === 0 && f.dish) {
 			// menus are empty, so the dish can't match — relax it too
 			const noDish: Filters = { ...relaxed, dish: null };
-			relaxedResults = applyFilters(all, noDish).slice(0, 5);
+			relaxedResults = applyFilters(all, noDish, { menu }).slice(0, 5);
 			if (relaxedResults.length === 0) {
-				relaxedResults = applyFilters(all, noDish, { includeUnverified: true }).slice(0, 5);
+				relaxedResults = applyFilters(all, noDish, { includeUnverified: true, menu }).slice(0, 5);
 				if (relaxedResults.length > 0) searchedUnverified = true;
 			}
 			if (relaxedResults.length > 0) {
@@ -165,9 +172,9 @@ export async function POST(req: Request) {
 	if (results.length === 0 && f.radius_km && f.radius_km < 15) {
 		const origRadius = f.radius_km;
 		const wide: Filters = { ...f, radius_km: 15 };
-		let wideResults = applyFilters(all, wide).slice(0, 5);
+		let wideResults = applyFilters(all, wide, { menu }).slice(0, 5);
 		if (wideResults.length === 0) {
-			wideResults = applyFilters(all, wide, { includeUnverified: true }).slice(0, 5);
+			wideResults = applyFilters(all, wide, { includeUnverified: true, menu }).slice(0, 5);
 			if (wideResults.length > 0) searchedUnverified = true;
 		}
 		if (wideResults.length > 0) {
@@ -177,20 +184,33 @@ export async function POST(req: Request) {
 		}
 	}
 
-	const places: AskPlace[] = results.map((p) => ({
-		id: p.id,
-		name: p.name,
-		cuisine: p.cuisine,
-		dish_match: f?.dish && (p.dishes ?? "").toLowerCase().includes(f.dish.toLowerCase()) ? f.dish : null,
-		distance_km: p.distance_km,
-		halal_status: p.halal_status,
-		price: priceLabel(p.price_level),
-		open_label: p.opening_hours
-			? isOpenNow(p.opening_hours)
-				? "Open now"
-				: `Open ${formatHours(p.opening_hours)}`
-			: null,
-	}));
+	const places: AskPlace[] = results.map((p) => {
+		// The matching dish and its real price from menu_items (prefer the dish
+		// the user asked about; otherwise the cheapest live item). No price
+		// known -> null, never a made-up "RM 1–10" from price_level.
+		const items = menu.filter((m) => m.place_id === p.id);
+		const asked = f?.dish?.toLowerCase();
+		const matchItem =
+			(asked && items.find((m) => m.name.toLowerCase().includes(asked))) ??
+			items.sort((a, b) => a.price - b.price)[0] ??
+			null;
+		const dishMatchFromDishes =
+			asked && (p.dishes ?? "").toLowerCase().includes(asked) && !matchItem ? f.dish : null;
+		return {
+			id: p.id,
+			name: p.name,
+			cuisine: p.cuisine,
+			dish_match: matchItem ? `${matchItem.name} · RM ${matchItem.price.toFixed(2)}` : dishMatchFromDishes,
+			price_min: p.price_min,
+			distance_km: p.distance_km,
+			halal_status: p.halal_status,
+			open_label: p.opening_hours
+				? isOpenNow(p.opening_hours)
+					? "Open now"
+					: `Open ${formatHours(p.opening_hours)}`
+				: null,
+		};
+	});
 
 	// R2-1/R2-7: the user is far from every place — explain why, offer the area
 	const nearestKm = all.length ? Math.min(...all.map((p) => p.distance_km)) : Infinity;
@@ -330,7 +350,7 @@ function sanitiseFilters(parsed: Partial<Filters>): Filters {
 function applyFilters(
 	places: Awaited<ReturnType<typeof listPlaces>>,
 	f: Filters,
-	opts: { includeUnverified?: boolean } = {}
+	opts: { includeUnverified?: boolean; menu?: { place_id: number; name: string; price: number }[] } = {}
 ): Awaited<ReturnType<typeof listPlaces>> {
 	let out = places.filter((p) => {
 		// Default: verified places only (jakim / muslim_owned / pork_free).
@@ -348,6 +368,25 @@ function applyFilters(
 		out = out.filter(
 			(p) => (p.dishes ?? "").toLowerCase().includes(d) || p.name.toLowerCase().includes(d)
 		);
+	}
+	// max_price is an RM amount: match a place when a live menu item —
+	// preferably the matching dish — costs <= max_price, else price_min <=
+	// max_price. Unknown prices never match.
+	if (f.max_price) {
+		const menu = opts.menu ?? [];
+		const maxPrice = f.max_price;
+		const dishLower = f.dish?.toLowerCase();
+		out = out.filter((p) => {
+			const items = menu.filter((m) => m.place_id === p.id);
+			if (items.length > 0) {
+				const asked = dishLower
+					? items.find((m) => m.name.toLowerCase().includes(dishLower))
+					: undefined;
+				const pool = asked ? [asked] : items;
+				return pool.some((m) => m.price <= maxPrice);
+			}
+			return p.price_min != null && p.price_min <= maxPrice;
+		});
 	}
 	if (f.radius_km) {
 		out = out.filter((p) => p.distance_km <= f.radius_km);

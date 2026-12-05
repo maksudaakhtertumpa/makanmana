@@ -13,9 +13,14 @@ export async function GET(req: Request) {
 	}
 
 	const url = new URL(req.url);
-	const lat = url.searchParams.get("lat");
-	const lng = url.searchParams.get("lng");
-	if (!lat || !lng) return NextResponse.json({ label: null });
+	const latRaw = url.searchParams.get("lat");
+	const lngRaw = url.searchParams.get("lng");
+	if (!latRaw || !lngRaw) return NextResponse.json({ label: null });
+	// Privacy: round to 3 decimals (~100 m) before use and before the cache
+	// key — exact user coordinates are never sent to Nominatim or stored.
+	const lat = Number(latRaw).toFixed(3);
+	const lng = Number(lngRaw).toFixed(3);
+	if (lat === "NaN" || lng === "NaN") return NextResponse.json({ label: null });
 
 	const db = await getDB();
 	const cacheKey = `reverse:${lat},${lng}`;

@@ -69,12 +69,12 @@ export default async function PlacePage({
 	const menu = (
 		await db
 			.prepare(
-				`SELECT id, name, price, is_popular FROM menu_items
+				`SELECT id, name, price, is_popular, note FROM menu_items
 				 WHERE place_id = ? AND status = 'live'
 				 ORDER BY is_popular DESC, name`
 			)
 			.bind(placeId)
-			.all<{ id: number; name: string; price: number | null; is_popular: number }>()
+			.all<{ id: number; name: string; price: number | null; is_popular: number; note: string | null }>()
 	).results ?? [];
 
 	const isFavourite = user
@@ -242,14 +242,19 @@ export default async function PlacePage({
 						<div className="bg-surface rounded-card shadow-card divide-y divide-border">
 							{menu.map((m) => (
 								<div key={m.id} className="flex items-center justify-between gap-3 px-4 py-3">
-									<span className="text-[14px] text-ink font-medium min-w-0 truncate flex items-center gap-2">
-										{m.name}
-										{m.is_popular ? (
-											<span className="text-[10px] font-semibold bg-accent-light text-ink rounded-full px-2 py-0.5 shrink-0">
-												Popular
-											</span>
-										) : null}
-									</span>
+									<div className="min-w-0">
+										<span className="text-[14px] text-ink font-medium flex items-center gap-2">
+											<span className="truncate">{m.name}</span>
+											{m.is_popular ? (
+												<span className="text-[10px] font-semibold bg-accent-light text-ink rounded-full px-2 py-0.5 shrink-0">
+													Popular
+												</span>
+											) : null}
+										</span>
+										{m.note && (
+											<p className="text-[11px] text-muted truncate">{m.note}</p>
+										)}
+									</div>
 									{m.price != null && (
 										<span className="text-[13px] font-bold text-ink shrink-0">
 											<span className="text-[10px] text-accent-dark">RM</span> {m.price.toFixed(2)}

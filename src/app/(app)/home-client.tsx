@@ -99,9 +99,13 @@ export function HomeClient({
 				p.halal_status === "unverified" ||
 				p.halal_status === "not_halal" ||
 				(p.cert_expiry ? new Date(p.cert_expiry) < new Date() : false);
-			if (!showUnverified && effectivelyUnverified) return false;
-			// R2-8: "Under RM10" excludes unknown prices, not just high ones
-			if (filters.max_price && (p.price_level === 0 || p.price_level == null || p.price_level > filters.max_price)) return false;
+			// name/dish search always includes unverified places (with their
+			// Unverified label) so a search never shows 0 for an existing place;
+			// the default list without a search stays verified-only
+			if (!showUnverified && !filters.q && effectivelyUnverified) return false;
+			// "Under RM10" matches real menu prices (price_min < 10);
+			// unknown prices are excluded
+			if (filters.max_price && !(p.price_min != null && p.price_min < filters.max_price)) return false;
 			if (filters.jakimOnly && p.halal_status !== "jakim") return false;
 			if (filters.topRated && p.avg_rating < 4) return false;
 			if (filters.open_now && !isOpenNow(p.opening_hours)) return false;
