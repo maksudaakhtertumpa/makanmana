@@ -137,6 +137,26 @@ export async function POST(req: Request) {
 		results = applyFilters(all, f, { includeUnverified: true, menu }).slice(0, 5);
 	}
 
+	// Still nothing within the radius -> widen to 15 km and say so
+	// (only when widening actually finds something). Widening runs before
+	// relaxing the price filter: a match 8 km away still honours the price.
+	let widened = false;
+	if (results.length === 0 && f.radius_km && f.radius_km < 15) {
+		const origRadius = f.radius_km;
+		const wide: Filters = { ...f, radius_km: 15 };
+		let wideResults = applyFilters(all, wide, { menu }).slice(0, 5);
+		if (wideResults.length === 0) {
+			wideResults = applyFilters(all, wide, { includeUnverified: true, menu }).slice(0, 5);
+			if (wideResults.length > 0) searchedUnverified = true;
+		}
+		if (wideResults.length > 0) {
+			widened = true;
+			f = wide;
+			results = wideResults;
+			extraNote = `Nothing within ${origRadius} km, so I widened the search to 15 km.`;
+		}
+	}
+
 	// R2-7: a price filter that finds nothing because prices are UNKNOWN
 	// (not too high) must say so and show the closest places without the
 	// price filter.
@@ -163,24 +183,6 @@ export async function POST(req: Request) {
 			pricesUnknown = true;
 			f = relaxed;
 			results = relaxedResults;
-		}
-	}
-
-	// Still nothing within the radius -> widen to 15 km and say so
-	// (only when widening actually finds something).
-	let widened = false;
-	if (results.length === 0 && f.radius_km && f.radius_km < 15) {
-		const origRadius = f.radius_km;
-		const wide: Filters = { ...f, radius_km: 15 };
-		let wideResults = applyFilters(all, wide, { menu }).slice(0, 5);
-		if (wideResults.length === 0) {
-			wideResults = applyFilters(all, wide, { includeUnverified: true, menu }).slice(0, 5);
-			if (wideResults.length > 0) searchedUnverified = true;
-		}
-		if (wideResults.length > 0) {
-			widened = true;
-			results = wideResults;
-			extraNote = `Nothing within ${origRadius} km, so I widened the search to 15 km.`;
 		}
 	}
 
