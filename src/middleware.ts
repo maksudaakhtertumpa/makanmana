@@ -30,6 +30,9 @@ export async function middleware(request: NextRequest) {
 	res.headers.set("X-Frame-Options", "DENY");
 	res.headers.set("X-Content-Type-Options", "nosniff");
 	res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+	// a phone must never sit on a stale HTML build (only hashed static
+	// chunks are immutable); force revalidation of every document response
+	res.headers.set("Cache-Control", "no-cache");
 	res.headers.set(
 		"Content-Security-Policy",
 		[

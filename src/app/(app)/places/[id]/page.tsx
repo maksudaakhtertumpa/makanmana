@@ -15,6 +15,7 @@ import { PlaceBottomBar, PlaceSidePanel } from "./place-bottom-bar";
 import { DistanceLine } from "./distance-line";
 import { AddDishSheet } from "./add-dish-sheet";
 import { Background } from "@/components/background";
+import { ErrorBoundary } from "@/components/error-boundary";
 
 export const dynamic = "force-dynamic";
 
@@ -102,29 +103,43 @@ export default async function PlacePage({
 			<Background />
 
 			{/* Yellow header band with doodles */}
-			<header className="bg-accent rounded-b-[36px] px-5 pt-5 pb-16 relative overflow-hidden md:px-[4%] md:rounded-b-[48px]">
-				<div className="max-w-[1280px] mx-auto flex items-center gap-3 relative z-10">
-					<Link
-						href="/"
-						aria-label="Back to home"
-						className="w-11 h-11 rounded-full bg-surface shadow-soft flex items-center justify-center text-ink active:scale-[0.97] transition-transform"
-					>
-						<ChevronLeft size={20} />
-					</Link>
-					<div className="ml-auto flex gap-2">
-						<PlaceActions
-							placeId={place.id}
-							placeName={place.name}
-							loggedIn={!!user}
-							initialSaved={isFavourite}
-						/>
+			<ErrorBoundary
+				fallback={
+					<header className="bg-accent rounded-b-[36px] px-5 pt-5 pb-16 md:px-[4%] md:rounded-b-[48px]">
+						<Link
+							href="/"
+							aria-label="Back to home"
+							className="w-11 h-11 rounded-full bg-surface shadow-soft flex items-center justify-center text-ink"
+						>
+							<ChevronLeft size={20} />
+						</Link>
+					</header>
+				}
+			>
+				<header className="bg-accent rounded-b-[36px] px-5 pt-5 pb-16 relative overflow-hidden md:px-[4%] md:rounded-b-[48px]">
+					<div className="max-w-[1280px] mx-auto flex items-center gap-3 relative z-10">
+						<Link
+							href="/"
+							aria-label="Back to home"
+							className="w-11 h-11 rounded-full bg-surface shadow-soft flex items-center justify-center text-ink active:scale-[0.97] transition-transform"
+						>
+							<ChevronLeft size={20} />
+						</Link>
+						<div className="ml-auto flex gap-2">
+							<PlaceActions
+								placeId={place.id}
+								placeName={place.name}
+								loggedIn={!!user}
+								initialSaved={isFavourite}
+							/>
+						</div>
 					</div>
-				</div>
-				<h1 className="sr-only">{place.name}</h1>
-				{/* doodle circles */}
-				<div aria-hidden="true" className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/25" />
-				<div aria-hidden="true" className="absolute right-16 bottom-2 w-16 h-16 rounded-full bg-white/20" />
-			</header>
+					<h1 className="sr-only">{place.name}</h1>
+					{/* doodle circles */}
+					<div aria-hidden="true" className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/25" />
+					<div aria-hidden="true" className="absolute right-16 bottom-2 w-16 h-16 rounded-full bg-white/20" />
+				</header>
+			</ErrorBoundary>
 
 			<main className="max-w-[1280px] w-full mx-auto flex gap-8 items-start px-5 md:px-[4%] -mt-12 relative z-10">
 			<div className="flex-1 min-w-0 flex flex-col gap-5">
@@ -286,9 +301,17 @@ export default async function PlacePage({
 			</div>
 
 			{/* laptop side panel */}
-			<aside className="hidden md:flex flex-col gap-4 w-[340px] shrink-0 sticky top-20 self-start mt-12">
-				<PlaceSidePanel placeId={place.id} name={place.name} km={0} lat={place.lat} lng={place.lng} address={place.address} />
-			</aside>
+			<ErrorBoundary
+				fallback={
+					<aside className="hidden md:flex flex-col gap-4 w-[340px] shrink-0 sticky top-20 self-start mt-12">
+						<div className="h-[200px] rounded-card shadow-card bg-map" />
+					</aside>
+				}
+			>
+				<aside className="hidden md:flex flex-col gap-4 w-[340px] shrink-0 sticky top-20 self-start mt-12">
+					<PlaceSidePanel placeId={place.id} name={place.name} km={0} lat={place.lat} lng={place.lng} address={place.address} />
+				</aside>
+			</ErrorBoundary>
 		</main>
 
 		{/* phone sticky bottom bar */}

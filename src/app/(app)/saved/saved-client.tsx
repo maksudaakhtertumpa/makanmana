@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PlaceCardGrid } from "@/components/place-cards";
+import { ErrorBoundary } from "@/components/error-boundary";
 import { EmptyState } from "@/components/ui";
 import type { PlaceCard } from "@/lib/places";
 
@@ -99,7 +100,16 @@ export function SavedClient({ places }: { places: (PlaceCard & { list_name: stri
 			) : (
 				<div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
 					{shown.map((p) => (
-						<PlaceCardGrid key={`${p.list_name}-${p.id}`} place={p} />
+						<ErrorBoundary
+							key={`${p.list_name}-${p.id}`}
+							fallback={
+								<div className="bg-surface rounded-card shadow-card p-5 text-center text-[13px] text-muted">
+									This place couldn&apos;t load.
+								</div>
+							}
+						>
+							<PlaceCardGrid place={p} />
+						</ErrorBoundary>
 					))}
 				</div>
 			)}

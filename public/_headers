@@ -2,3 +2,8 @@
 # https://opennext.js.org/cloudflare/caching#static-assets-caching
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
+
+# Documents always revalidate so phones never keep a stale build (no service
+# worker is registered; this covers any path that bypasses the middleware).
+/*
+  Cache-Control: no-cache

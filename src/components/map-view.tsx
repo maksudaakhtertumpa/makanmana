@@ -328,9 +328,16 @@ export default function MapView({
 		if (!map || focusId == null) return;
 		const p = places.find((x) => x.id === focusId);
 		if (!p) return;
+		const size = map.getSize();
+		// a hidden container (e.g. the desktop side panel on a phone-width
+		// viewport) measures 0×0 and makes unproject produce NaN, which throws
+		// "Invalid LatLng object" from Leaflet — pan only when measurable.
+		if (size.x === 0 || size.y === 0) return;
 		const sheetH = typeof window !== "undefined" && window.innerWidth < 640 ? 300 : 0;
 		const target = map.project([p.lat, p.lng], 17).add([0, sheetH / 2]);
-		map.flyTo(map.unproject(target, 17), 17, { duration: 0.6 });
+		const ll = map.unproject(target, 17);
+		if (!Number.isFinite(ll.lat) || !Number.isFinite(ll.lng)) return;
+		map.flyTo(ll, 17, { duration: 0.6 });
 	}, [focusId, places]);
 
 	// multi-place focus: fit bounds to the ids, pad a little

@@ -46,7 +46,7 @@ export async function GET(req: Request) {
 		});
 	const res = await fetch(nomUrl, {
 		headers: {
-			"User-Agent": "MakanMana/1.0 (hackathon; contact: <NOREPLY>@users.noreply.github.com)",
+			"User-Agent": "MakanMana/1.0 (+https://makanmana.makanmana-dev.workers.dev)",
 			"Accept-Language": "en",
 		},
 	}).catch(() => null);
