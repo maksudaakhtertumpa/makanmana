@@ -303,33 +303,35 @@ function ReplyText({ text }: { text: string }) {
 function PlaceMiniCard({ place }: { place: AskPlace }) {
 	return (
 		<div className="bg-surface rounded-[20px] shadow-soft p-2.5 flex gap-3 items-center fade-up">
-			<FoodIcon name={place.name} cuisine={place.cuisine} size={24} className="shrink-0" />
-			<div className="flex-1 min-w-0">
-				<p className="text-sm font-semibold text-ink truncate">{place.name}</p>
-				<p className="text-[11px] text-muted truncate">
-					{[
-						`${place.distance_km.toFixed(1)} km`,
-						place.dish_match,
-						place.open_label,
-					]
-						.filter(Boolean)
-						.join(" · ")}
-				</p>
-				<div className="mt-1 flex gap-1.5 items-center flex-wrap">
-					<HalalBadge status={place.halal_status} />
-					<Link
-						href={`/places/${place.id}`}
-						className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-bg text-ink"
-					>
-						View
-					</Link>
-					<Link
-						href={`/map?place=${place.id}`}
-						className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-accent text-ink"
-					>
-						Directions
-					</Link>
+			{/* whole card opens the place page; Directions stays its own button */}
+			<Link
+				href={`/places/${place.id}`}
+				className="flex-1 min-w-0 flex gap-3 items-center rounded-[16px] hover:bg-bg active:scale-[0.97] transition-[background-color,transform]"
+			>
+				<FoodIcon name={place.name} cuisine={place.cuisine} size={24} className="shrink-0" />
+				<div className="flex-1 min-w-0">
+					<p className="text-sm font-semibold text-ink truncate">{place.name}</p>
+					<p className="text-[11px] text-muted truncate">
+						{[
+							`${place.distance_km.toFixed(1)} km`,
+							place.dish_match,
+							place.open_label,
+						]
+							.filter(Boolean)
+							.join(" · ")}
+					</p>
+					<div className="mt-1 flex gap-1.5 items-center flex-wrap">
+						<HalalBadge status={place.halal_status} />
+					</div>
 				</div>
+			</Link>
+			<div className="flex flex-col gap-1.5 shrink-0">
+				<Link
+					href={`/map?place=${place.id}`}
+					className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-accent text-ink text-center active:scale-[0.97] transition-transform"
+				>
+					Directions
+				</Link>
 			</div>
 		</div>
 	);
