@@ -201,21 +201,35 @@ export async function POST(req: Request) {
 		}
 	}
 
-	// Dish with no menu match -> fall back to the cuisine filter: "tomyam" +
-	// thai may have no dish hits, but Thai restaurants may still serve it.
+	// Dish with no match -> fall back before declaring empty: first try the
+	// dish without the cuisine filter ("nasi kandar" matches Indian places by
+	// name/dishes), then the cuisine without the dish ("tomyam" + thai shows
+	// Thai restaurants). Only the first that finds something runs.
 	let cuisineFallback = false;
 	const fallbackDish = f.dish;
+	const fallbackCuisine = f.cuisine;
 	if (results.length === 0 && f.dish && f.cuisine) {
-		const byCuisine: Filters = { ...f, dish: null };
-		let fallback = applyFilters(all, byCuisine, { menu }).slice(0, 5);
+		const noCuisine: Filters = { ...f, cuisine: null };
+		let fallback = applyFilters(all, noCuisine, { menu }).slice(0, 5);
 		if (fallback.length === 0) {
-			fallback = applyFilters(all, byCuisine, { includeUnverified: true, menu }).slice(0, 5);
+			fallback = applyFilters(all, noCuisine, { includeUnverified: true, menu }).slice(0, 5);
 			if (fallback.length > 0) searchedUnverified = true;
 		}
 		if (fallback.length > 0) {
-			cuisineFallback = true;
-			f = byCuisine;
+			f = noCuisine;
 			results = fallback;
+		} else {
+			const byCuisine: Filters = { ...f, dish: null };
+			let byCuisineResults = applyFilters(all, byCuisine, { menu }).slice(0, 5);
+			if (byCuisineResults.length === 0) {
+				byCuisineResults = applyFilters(all, byCuisine, { includeUnverified: true, menu }).slice(0, 5);
+				if (byCuisineResults.length > 0) searchedUnverified = true;
+			}
+			if (byCuisineResults.length > 0) {
+				cuisineFallback = true;
+				f = byCuisine;
+				results = byCuisineResults;
+			}
 		}
 	}
 
@@ -291,12 +305,12 @@ export async function POST(req: Request) {
 		);
 	}
 	if (extraNote) parts.push(extraNote);
-	if (cuisineFallback && f?.cuisine) {
+	if (cuisineFallback && fallbackCuisine) {
 		const malay = isMalay(question);
 		parts.push(
 			malay
-				? `Tiada ${fallbackDish ?? "hidangan itu"} pada menu lagi, tapi mungkin ada di tempat ${f.cuisine} ini.`
-				: `No ${fallbackDish ?? "that dish"} on menus yet, but these ${f.cuisine} places may have it.`
+				? `Tiada ${fallbackDish ?? "hidangan itu"} pada menu lagi, tapi mungkin ada di tempat ${fallbackCuisine} ini.`
+				: `No ${fallbackDish ?? "that dish"} on menus yet, but these ${fallbackCuisine} places may have it.`
 		);
 	}
 	if (searchedUnverified && unverifiedOnly && places.length > 0) {
