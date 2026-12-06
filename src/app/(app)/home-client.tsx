@@ -93,6 +93,21 @@ export function HomeClient({
 		[withDistances, filters.group]
 	);
 
+	// Cuisine with no checked places: automatically fall back to its unverified
+	// places (with the Unverified label) instead of an empty list. Cuisines
+	// that have checked places keep the verified-only default.
+	const groupHasChecked = useMemo(
+		() =>
+			inGroup.some(
+				(p) =>
+					p.halal_status === "jakim" ||
+					p.halal_status === "muslim_owned" ||
+					p.halal_status === "pork_free"
+			),
+		[inGroup]
+	);
+	const autoUnverified = !!filters.group && !groupHasChecked;
+
 	const filtered = useMemo(() => {
 		return inGroup.filter((p) => {
 			const effectivelyUnverified =
@@ -101,8 +116,9 @@ export function HomeClient({
 				(p.cert_expiry ? new Date(p.cert_expiry) < new Date() : false);
 			// name/dish search always includes unverified places (with their
 			// Unverified label) so a search never shows 0 for an existing place;
-			// the default list without a search stays verified-only
-			if (!showUnverified && !filters.q && effectivelyUnverified) return false;
+			// the default list without a search stays verified-only, except when
+			// the chosen cuisine has no checked places at all (auto-fallback)
+			if (!showUnverified && !filters.q && !autoUnverified && effectivelyUnverified) return false;
 			// "Under RM10" matches real menu prices (price_min < 10);
 			// unknown prices are excluded
 			if (filters.max_price && !(p.price_min != null && p.price_min < filters.max_price)) return false;
@@ -119,7 +135,7 @@ export function HomeClient({
 			}
 			return true;
 		});
-	}, [inGroup, filters, showUnverified]);
+	}, [inGroup, filters, showUnverified, autoUnverified]);
 
 	// Popular: verified places only (jakim, muslim_owned, pork_free), top rated.
 	// Nearby: everything else by distance — so the two sections never repeat.
@@ -152,8 +168,8 @@ export function HomeClient({
 				? "No places with a known price under RM10 yet. Prices come from menus and reviews."
 				: filters.open_now
 					? "No places are open right now."
-					: filters.group
-						? `No checked ${filters.group} places here yet.`
+						: filters.group
+							? `No ${filters.group} places in MakanMana yet.`
 						: undefined;
 
 	if (loading) {
@@ -393,11 +409,15 @@ export function HomeClient({
 								Nearby · {nearbyAll.length} place{nearbyAll.length === 1 ? "" : "s"}
 							</h2>
 						</div>
-						{!showUnverified && (
+						{autoUnverified && !showUnverified ? (
+							<p className="text-[12px] text-muted">
+								No checked {filters.group} places yet. These are not halal-checked. Please confirm before eating.
+							</p>
+						) : !showUnverified ? (
 							<p className="text-[12px] text-muted">
 								Showing checked places only. Unverified places are hidden.
 							</p>
-						)}
+						) : null}
 						<PlaceList places={nearby} emptyNote={emptyNote} showUnverified={showUnverified} onShowUnverified={() => setShowUnverified(true)} onHover={setHoverId} />
 						{showCount < nearbyAll.length && (
 							<button
