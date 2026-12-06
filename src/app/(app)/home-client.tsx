@@ -169,7 +169,7 @@ export function HomeClient({
 				: filters.open_now
 					? "No places are open right now."
 						: filters.group
-							? `No ${filters.group} places in MakanMana yet.`
+							? `No more checked ${filters.group} places — checked ones are under Popular.`
 						: undefined;
 
 	if (loading) {
