@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDB, getSessionUser, logEvent } from "@/lib/server";
 import { listPlaces } from "@/lib/places";
-import { cuisineGroup } from "@/lib/cuisine";
+import { cuisineGroup, CUISINE_GROUPS } from "@/lib/cuisine";
 import { isOpenNow, formatHours } from "@/lib/hours";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { normaliseQuestion, basicParse, type Filters } from "@/lib/ask";
@@ -98,8 +98,9 @@ export async function POST(req: Request) {
 
 	// Pork/alcohol questions: MakanMana only lists halal places, so answer
 	// directly with no cards (never show a place for this).
-	if (/\b(babi|pork|beer|arak|alcohol|wine|bacang|char siew|bak kut teh)\b/i.test(question)) {
-		const malay = /\b(babi|arak|bacang|bak kut teh)\b/i.test(question) || isMalay(question);
+	if (/\b(babi|pork|beer|arak|alcohol|wine)\b/i.test(question)) {
+		// Language rule: a single word (e.g. "babi") defaults to English.
+		const malay = question.trim().includes(" ") && isMalay(question);
 		return NextResponse.json({
 			reply: malay
 				? "MakanMana hanya senaraikan tempat halal, jadi tiada tempat babi di sini."
@@ -401,7 +402,16 @@ function applyFilters(
 		if (f.halal_min === "jakim" && p.halal_status !== "jakim") return false;
 		if (f.halal_min === "muslim_owned" && !["jakim", "muslim_owned", "pork_free"].includes(p.halal_status))
 			return false;
-		if (f.cuisine && cuisineGroup(p.cuisine).toLowerCase() !== f.cuisine.toLowerCase()) return false;
+		// A cuisine filter matches either a cuisine group name ("chinese") or,
+		// for words that aren't group names ("thai", "mamak"), the raw cuisine.
+		if (f.cuisine) {
+			const c = f.cuisine.toLowerCase().trim();
+			const isGroupName = CUISINE_GROUPS.some((g) => g.toLowerCase() === c);
+			const ok = isGroupName
+				? cuisineGroup(p.cuisine).toLowerCase() === c
+				: (p.cuisine ?? "").toLowerCase().includes(c);
+			if (!ok) return false;
+		}
 		if (f.open_now && !isOpenNow(p.opening_hours)) return false;
 		return true;
 	});
