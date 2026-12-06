@@ -207,19 +207,29 @@ export async function POST(req: Request) {
 	// Thai restaurants). Only the first that finds something runs.
 	let cuisineFallback = false;
 	const fallbackDish = f.dish;
-	const fallbackCuisine = f.cuisine;
-	if (results.length === 0 && f.dish && f.cuisine) {
+	// Dishes that imply a cuisine, for when the understand step returns a dish
+	// but no cuisine ("tomyam" alone -> thai).
+	const DISH_CUISINE: Record<string, string> = {
+		tomyam: "thai", "tom yam": "thai", "tom yum": "thai",
+		"char kway teow": "chinese", "bak kut teh": "chinese", wantan: "chinese",
+		"chicken rice": "chinese", dimsum: "chinese", "dim sum": "chinese",
+		thosai: "indian", tosai: "indian", idli: "indian", vadai: "indian",
+		briyani: "indian", biryani: "indian", "nasi kandar": "indian",
+	};
+	const impliedCuisine = f.dish ? DISH_CUISINE[f.dish.toLowerCase()] ?? null : null;
+	const fallbackCuisine = f.cuisine ?? impliedCuisine;
+	if (results.length === 0 && f.dish && fallbackCuisine) {
+		// 1) dish without the cuisine filter (covers cross-cuisine matches)
 		const noCuisine: Filters = { ...f, cuisine: null };
 		let fallback = applyFilters(all, noCuisine, { menu }).slice(0, 5);
 		if (fallback.length === 0) {
 			fallback = applyFilters(all, noCuisine, { includeUnverified: true, menu }).slice(0, 5);
 			if (fallback.length > 0) searchedUnverified = true;
 		}
-		if (fallback.length > 0) {
-			f = noCuisine;
-			results = fallback;
-		} else {
-			const byCuisine: Filters = { ...f, dish: null };
+		// 2) implied cuisine without the dish (Thai places may serve tomyam
+		// even though no menu lists it yet)
+		if (fallback.length === 0) {
+			const byCuisine: Filters = { ...f, dish: null, cuisine: fallbackCuisine };
 			let byCuisineResults = applyFilters(all, byCuisine, { menu }).slice(0, 5);
 			if (byCuisineResults.length === 0) {
 				byCuisineResults = applyFilters(all, byCuisine, { includeUnverified: true, menu }).slice(0, 5);
@@ -230,6 +240,10 @@ export async function POST(req: Request) {
 				f = byCuisine;
 				results = byCuisineResults;
 			}
+		}
+		if (results.length === 0 && fallback.length > 0) {
+			f = noCuisine;
+			results = fallback;
 		}
 	}
 
