@@ -30,7 +30,7 @@ Supper/late night -> needs ["late"]. "the first/second one" -> ref_index 0/1.
 For follow-ups, start from LAST_FILTERS and change only what the user changed. A bare number or "RM<number>" (e.g. "20") is a new max_price. "near me"/"open now"/"jakim" alone each update only that one field. If the question is not about food/places -> intent "off_topic".
 If it is too vague to search (e.g. "hungry") -> intent "clarify" and a short clarify_question. No markdown, no commentary.`;
 
-const ANSWER = `You are MakanMana's friendly halal food helper. Use ONLY the places in <places>. Never mention any place, dish, price, opening hour or halal status that is not in <places>. Reply in the user's language (English or Malay), 1-3 short sentences. For each pick give a short reason: halal level, distance, the matching dish and price if given, open status. If something is unknown, say so. If <places> is empty, say nothing matched and suggest ONE change (wider area, any halal status, or no price limit). Write PLAIN TEXT only: no markdown, no ** bold, no bullet points — sentences separated by full stops.`;
+const ANSWER = `You are MakanMana's friendly halal food helper. Use ONLY the places in <places>. Never mention any place, dish, price, opening hour or halal status that is not in <places>. Reply in ONE language only — the language of the user's question (default to English when the question is a single word). Never mix languages in one reply. 1-3 short sentences. For each pick give a short reason: halal level, distance, the matching dish and price if given, open status. If something is unknown, say so. If <places> is empty, say nothing matched and suggest ONE change (wider area, any halal status, or no price limit). Write PLAIN TEXT only: no markdown, no ** bold, no bullet points — sentences separated by full stops.`;
 
 type AskPlace = {
 	id: number;
@@ -94,6 +94,20 @@ export async function POST(req: Request) {
 	if (!f) {
 		mode = "basic";
 		f = basicParse(normaliseQuestion(question), body.last_filters ?? null);
+	}
+
+	// Pork/alcohol questions: MakanMana only lists halal places, so answer
+	// directly with no cards (never show a place for this).
+	if (/\b(babi|pork|beer|arak|alcohol|wine|bacang|char siew|bak kut teh)\b/i.test(question)) {
+		const malay = /\b(babi|arak|bacang|bak kut teh)\b/i.test(question) || isMalay(question);
+		return NextResponse.json({
+			reply: malay
+				? "MakanMana hanya senaraikan tempat halal, jadi tiada tempat babi di sini."
+				: "MakanMana only lists halal places, so there are no pork places here.",
+			places: [],
+			filters: null,
+			mode,
+		});
 	}
 
 	if (f.intent === "off_topic") {
@@ -186,6 +200,24 @@ export async function POST(req: Request) {
 		}
 	}
 
+	// Dish with no menu match -> fall back to the cuisine filter: "tomyam" +
+	// thai may have no dish hits, but Thai restaurants may still serve it.
+	let cuisineFallback = false;
+	const fallbackDish = f.dish;
+	if (results.length === 0 && f.dish && f.cuisine) {
+		const byCuisine: Filters = { ...f, dish: null };
+		let fallback = applyFilters(all, byCuisine, { menu }).slice(0, 5);
+		if (fallback.length === 0) {
+			fallback = applyFilters(all, byCuisine, { includeUnverified: true, menu }).slice(0, 5);
+			if (fallback.length > 0) searchedUnverified = true;
+		}
+		if (fallback.length > 0) {
+			cuisineFallback = true;
+			f = byCuisine;
+			results = fallback;
+		}
+	}
+
 	const places: AskPlace[] = results.map((p) => {
 		// The matching dish and its real price from menu_items (prefer the dish
 		// the user asked about; otherwise the cheapest live item). No price
@@ -258,6 +290,14 @@ export async function POST(req: Request) {
 		);
 	}
 	if (extraNote) parts.push(extraNote);
+	if (cuisineFallback && f?.cuisine) {
+		const malay = isMalay(question);
+		parts.push(
+			malay
+				? `Tiada ${fallbackDish ?? "hidangan itu"} pada menu lagi, tapi mungkin ada di tempat ${f.cuisine} ini.`
+				: `No ${fallbackDish ?? "that dish"} on menus yet, but these ${f.cuisine} places may have it.`
+		);
+	}
 	if (searchedUnverified && unverifiedOnly && places.length > 0) {
 		parts.push("These places are not halal-checked yet. Please confirm before eating.");
 	}
@@ -413,5 +453,5 @@ function noMatchReply(f: Filters | null): string {
 	if (f?.halal_min === "jakim") return "No JAKIM-checked places match that yet. Try any halal status?";
 	if (f?.open_now) return "Nothing matching is open right now. Try without \"open now\"?";
 	if (f?.max_price) return "No places at that price yet. Try without a price limit?";
-	return "No checked places match that yet. Try a wider area or a simpler question.";
+	return "No places in MakanMana match that yet. Try a wider area or a simpler question.";
 }

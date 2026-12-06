@@ -145,6 +145,8 @@ const GEOCODE_CACHE = {
 	"domino's pizza – serdang perdana": { lat: 3.0316379, lng: 101.7085339 },
 	"secret recipe – serdang perdana": { lat: 3.0085298, lng: 101.7144915 },
 	"restoran thai ori – sri serdang": { lat: 3.0092946, lng: 101.7141614 },
+	// indian-update.csv (address geocoded: Jalan LP 7/4, Taman Lestari Perdana)
+	"nasi kandar basikal": { lat: 3.0070107, lng: 101.6674857 },
 };
 
 // rows inside the AEON mall share its geocoded point
